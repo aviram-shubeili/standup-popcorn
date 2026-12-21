@@ -96,7 +96,12 @@
     .primary:enabled:active { transform: translateY(2px); box-shadow: 0 1px var(--ink); }
     .primary:disabled { background: var(--teal); opacity: 1; }
     .progress { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; margin-top: 7px; }
-    #undo, #reset { color: var(--teal); }
+    #manual { margin: 8px 0 0; border: 1px solid #afbea5; border-radius: 10px; color: var(--teal);
+      background: #f6f2d8; font-weight: 700; text-align: center; }
+    #manual option { text-align: left; }
+    #undo, #reset { color: var(--teal); padding-inline: 2px; }
+    #reset { font-weight: 500; }
+    #count { margin-right: auto; }
     #track { height: 6px; border-radius: 4px; background: #eadcbf; overflow: hidden; margin: 2px 0 13px; }
     #fill { display: block; height: 100%; background: var(--teal); transition: width .25s; }
     .links { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 12px; }
@@ -151,7 +156,7 @@
     styles.insertRule(':host { position: static; display: block; }', styles.cssRules.length);
     styles.insertRule('.panel { max-height: none; width: min(360px, 100%); }', styles.cssRules.length);
     styles.insertRule('.shell { display: block; }', styles.cssRules.length);
-    styles.insertRule('#close, #settings, #transfer, #cues, #manual-field { display: none; }', styles.cssRules.length);
+    styles.insertRule('#close, #team-extras, #transfer, #cues { display: none; }', styles.cssRules.length);
     styles.insertRule('.reveal { z-index: 100; }', styles.cssRules.length);
   }
   panel.adoptedStyleSheets = [styles];
@@ -174,19 +179,10 @@
           <div id="meeting" hidden>
           <p id="welcome" hidden>Enter your teammates below. Popcorn picks each person once per round.</p>
           <button class="primary" id="draw">Pop a name</button>
-          <div class="progress"><span id="count"></span><button id="undo">↶ Undo pick</button></div>
+          <select id="manual" aria-label="Call on someone"></select>
+          <div class="progress"><span id="count"></span><button id="undo">↶ Undo pick</button><button id="reset" aria-label="Restart round">Restart</button></div>
           <div id="track" aria-hidden="true"><span id="fill"></span></div>
           <nav class="links" id="quick-links" aria-label="Team links" hidden></nav>
-          <details id="roster">
-            <summary>Team &amp; controls</summary>
-            <div id="manual-field">
-              <label for="manual">Call on someone</label>
-              <select id="manual"></select>
-            </div>
-            <label for="names">Names in the draw (one per line)</label>
-            <textarea id="names" rows="3" maxlength="4000" placeholder="Paste your team list"></textarea>
-            <div class="buttons"><button class="save" id="save">Save names</button><button id="reset">Start new round</button></div>
-          </details>
           <details id="cues">
             <summary>Update cues</summary>
             <div id="cue-list"></div>
@@ -200,15 +196,19 @@
           <details id="settings">
             <summary>Team settings</summary>
             <form id="team-form">
-              <label for="team-name">Team name</label>
-              <input id="team-name" maxlength="80" placeholder="Optional">
-              <strong>Quick links</strong>
-              <div id="team-links"></div>
-              <div class="tools">
-                <button type="button" id="add-link">+ Add link</button>
-                <button type="button" id="current-link">+ Use this page</button>
+              <label for="names">Names in the draw (one per line)</label>
+              <textarea id="names" rows="3" maxlength="4000" placeholder="Paste your team list"></textarea>
+              <div id="team-extras">
+                <label for="team-name">Team name</label>
+                <input id="team-name" maxlength="80" placeholder="Optional">
+                <strong>Quick links</strong>
+                <div id="team-links"></div>
+                <div class="tools">
+                  <button type="button" id="add-link">+ Add link</button>
+                  <button type="button" id="current-link">+ Use this page</button>
+                </div>
+                <p class="error" id="links-error" role="alert" hidden></p>
               </div>
-              <p class="error" id="links-error" role="alert" hidden></p>
               <button class="save" id="save-team" type="submit">Save team settings</button>
             </form>
           </details>
@@ -253,9 +253,8 @@
   let state = playground ? demoState : defaultState;
   let enabled = playground;
   find('project-name').textContent = project;
-  if (playground) find('roster').querySelector('summary').textContent = 'Try your own names';
+  if (playground) find('settings').querySelector('summary').textContent = 'Try your own names';
   let busy = true;
-  let edited = false;
   let editingTeam = false;
 
   function withTeamSettings(stored) {
@@ -308,7 +307,7 @@
     find('meeting').hidden = !enabled;
     find('enable').disabled = busy;
     find('panel').hidden = !state.expanded;
-    if (enabled && !state.names.length && state.expanded && !edited) find('roster').open = true;
+    if (enabled && !state.names.length && state.expanded && !editingTeam) find('settings').open = true;
     find('launch').setAttribute('aria-expanded', String(state.expanded));
     find('caption').textContent = !enabled ? 'Welcome' : current ? 'Your turn' : 'Speaker draw';
     find('speaker').textContent = !enabled ? 'Set up Popcorn' : current || (state.names.length ? 'Ready to pop' : 'Add your team');
@@ -316,7 +315,7 @@
     if (reveal && (!state.expanded || reveal.dataset.speaker !== current)) reveal.remove();
     const total = state.names.length;
     find('welcome').hidden = !!total;
-    find('save').textContent = total ? 'Save names' : 'Start my standup';
+    find('save-team').textContent = !total ? 'Start my standup' : playground ? 'Save names' : 'Save team settings';
     find('save-cues').disabled = busy;
     find('apply').disabled = busy;
     find('export').disabled = busy;
@@ -330,25 +329,24 @@
     find('track').hidden = !total;
     find('count').parentElement.hidden = !total;
     find('fill').style.width = total ? `${100 * state.picked.length / total}%` : '0%';
-    find('manual-field').hidden = !total;
+    find('manual').hidden = !available.length;
     find('draw').hidden = !total;
     find('draw').textContent = finished ? 'Start new round' : 'Pop a name';
     find('draw').disabled = busy;
     find('reset').hidden = !current || finished;
     find('undo').disabled = busy || !current;
     find('reset').disabled = busy || !current;
-    find('save').disabled = busy;
     find('launch').disabled = busy;
     find('close').disabled = busy;
     find('manual').disabled = busy || !available.length;
     find('manual').replaceChildren(
-      new Option('Choose a teammate', ''),
+      new Option('Call on someone', ''),
       ...available.map(name => new Option(name, name))
     );
-    if (!edited) find('names').value = state.names.join('\n');
     find('team').textContent = state.team.name;
     find('save-team').disabled = busy;
     if (!editingTeam) {
+      find('names').value = state.names.join('\n');
       find('team-name').value = state.team.name;
       find('team-links').replaceChildren(...state.team.links.map(linkRow));
     }
@@ -424,14 +422,18 @@
     if (await update(latest => {
       const available = latest.names.filter(person => !latest.picked.includes(person));
       selected = name || available[Math.floor(Math.random() * available.length)];
-      return available.includes(selected) ? { ...latest, picked: [...latest.picked, selected] } : latest;
-    }) && selected && state.picked.at(-1) === selected && !name) revealSpeaker(selected);
+      if (!available.includes(selected)) {
+        selected = '';
+        return latest;
+      }
+      return { ...latest, picked: [...latest.picked, selected] };
+    }) && selected && state.picked.at(-1) === selected) revealSpeaker(selected);
   }
 
   async function toggle() {
     if (!await update(latest => ({ ...latest, expanded: !latest.expanded }))) return;
     if (state.expanded) {
-      if (enabled && !state.names.length) find('roster').open = true;
+      if (enabled && !state.names.length) find('settings').open = true;
       find('close').focus();
     } else {
       find('launch').focus();
@@ -459,21 +461,6 @@
   });
   find('undo').addEventListener('click', () => update(latest => ({ ...latest, picked: latest.picked.slice(0, -1) })));
   find('reset').addEventListener('click', startRound);
-  find('names').addEventListener('input', () => { edited = true; });
-  find('save').addEventListener('click', async () => {
-    const lines = find('names').value.split('\n').map(name => name.trim()).filter(Boolean);
-    const names = [...new Map(lines.map(name => [name.toLowerCase(), name])).values()];
-    if (!names.length && !state.names.length) {
-      find('names').focus();
-      return;
-    }
-    if (await update(latest => ({ ...latest, names, picked: latest.picked.filter(name => names.includes(name)) }))) {
-      edited = false;
-      find('roster').open = !names.length;
-      render();
-      (find('draw').hidden ? find('close') : find('draw')).focus();
-    }
-  });
   find('edit-cues').addEventListener('click', () => {
     find('cue-list').hidden = true;
     find('edit-cues').hidden = true;
@@ -507,6 +494,12 @@
   });
   find('team-form').addEventListener('submit', async event => {
     event.preventDefault();
+    const lines = find('names').value.split('\n').map(name => name.trim()).filter(Boolean);
+    const names = [...new Map(lines.map(name => [name.toLowerCase(), name])).values()];
+    if (!names.length && !state.names.length) {
+      find('names').focus();
+      return;
+    }
     const name = find('team-name').value.trim();
     const links = [];
     for (const row of find('team-links').children) {
@@ -523,12 +516,14 @@
       }
       links.push({ label, url: url.href, newTab: row.querySelector('.link-tab').checked });
     }
-    if (await update(latest => ({ ...latest, team: { name, links } }))) {
+    if (await update(latest => ({
+      ...latest, names, picked: latest.picked.filter(person => names.includes(person)), team: { name, links },
+    }))) {
       editingTeam = false;
       find('links-error').hidden = true;
-      find('settings').open = false;
+      find('settings').open = !names.length;
       render();
-      find('settings').querySelector('summary').focus();
+      (names.length ? find('draw') : find('names')).focus();
     }
   });
   function teamUrl(address) {
@@ -613,7 +608,6 @@
   find('apply').addEventListener('click', async () => {
     const setup = pendingSetup;
     if (!setup || !await update(() => ({ ...setup, expanded: true, picked: [] }))) return;
-    edited = false;
     editingTeam = false;
     find('cue-editor').hidden = true;
     find('cue-list').hidden = false;

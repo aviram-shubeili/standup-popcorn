@@ -21,7 +21,7 @@
 | **Draw a speaker** | **Keep the conversation moving** | **Hand off to a teammate** |
 | :--- | :--- | :--- |
 | <img src="media/draw.png" alt="Orbit’s speaker draw with four people left and links to two boards" width="270"> | <img src="media/cues.png" alt="Morgan’s turn with the team’s custom update cues expanded" width="270"> | <img src="media/share.png" alt="The Share team setup panel with Export JSON and Import JSON buttons" width="270"> |
-| Click **Pop a name**. The draw stays with you when you switch from the backlog to the dashboard. | Someone leaving early? Pick them under **Team & controls**. Open **Update cues** for your team’s prompts. | Export the roster, links, and cues. A backup facilitator can import them and start a fresh round. |
+| Click **Pop a name**. The draw stays with you when you switch from the backlog to the dashboard. | Someone leaving early? Choose them from **Call on someone** just below the draw button. Open **Update cues** for your team’s prompts. | Export the roster, links, and cues. A backup facilitator can import them and start a fresh round. |
 
 The demo and screenshots use fictional team and work item data.
 
@@ -46,7 +46,8 @@ The demo and screenshots use fictional team and work item data.
 
 - **Pop a name** draws from the remaining speakers. Filter the board by assignee using Azure DevOps.
 - **Undo pick** puts the most recent speaker back in the draw.
-- **Team & controls** lets you edit the roster, call on someone directly, or restart a round.
+- **Call on someone** gives the speaker you choose the same celebration as a random pick.
+- **Restart** beside Undo clears the current round. Edit the roster in **Team settings**.
 - **Start new round** appears after the last pick.
 
 ### Make it yours
