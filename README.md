@@ -53,11 +53,15 @@ The demo and screenshots use fictional team and work item data.
 
 In **Team settings**, enter your team name. Open a board with your usual filters and select **Use this page** to save the view. Edit the link name and click **Save team settings**. Use **Add link** to enter another HTTPS URL manually.
 
+Links outside `dev.azure.com` open in a new tab by default. Change **Open in a new tab** on any link. The ↗ marks links that open a new tab. Popcorn stays on Azure DevOps, so you can check a document and return to the same round.
+
 In **Update cues**, choose **Edit cues**, enter one prompt per line, and click **Save cues**.
 
 ### Share a team setup
 
 Save your edits, then choose **Share team setup → Export JSON**. Review the names and URLs, including filters, before sending the file to another facilitator.
+
+The filename uses the saved team name (for example, `Orbit.json`) or `standup-popcorn.json` if blank. The file includes each link’s tab preference.
 
 On the other machine, select **Import JSON**, review the preview, and choose **Replace setup**. This starts a fresh round. Each browser profile stores a separate team and round for each Azure DevOps project. Export again to share later changes.
 

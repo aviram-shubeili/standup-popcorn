@@ -102,7 +102,7 @@
     .links { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 12px; }
     .links a { border: 1px solid #c6cab1; border-radius: 8px; padding: 6px 9px; font-size: 13px; font-weight: 650;
       text-decoration: none; color: var(--teal); background: #f6f2d8; overflow-wrap: anywhere; }
-    .links a::after { content: " ↗"; }
+    .links a[target="_blank"]::after { content: " ↗"; }
     details { border-top: 1px dashed #cbbca4; }
     summary { list-style: none; color: var(--teal); padding: 10px 0; font-weight: 700; }
     summary::after { content: "+"; float: right; font: 18px/1 system-ui; }
@@ -116,6 +116,8 @@
     .link-row { padding: 9px; margin-bottom: 8px; background: #f7e9cb; border-radius: 10px; }
     .link-row input { margin: 0; }
     .link-row label { margin: 0; flex: 1; min-width: 0; }
+    .link-row .tab-option { display: flex; align-items: center; gap: 7px; margin-top: 8px; cursor: pointer; }
+    .link-row .link-tab { width: 16px; height: 16px; accent-color: var(--teal); }
     .link-row .buttons { gap: 6px; align-items: center; flex-wrap: nowrap; margin-bottom: 6px; }
     .remove { color: #952b26; font-size: 18px; }
     .tools { display: flex; gap: 6px; margin: 4px 0 10px; flex-wrap: wrap; }
@@ -265,7 +267,12 @@
     return state.names.filter(name => !state.picked.includes(name));
   }
 
-  function linkRow({ label = '', url = '' } = {}) {
+  function externalLink(address) {
+    const url = teamUrl(address);
+    return !!url && url.origin !== 'https://dev.azure.com';
+  }
+
+  function linkRow({ label = '', url = '', newTab = externalLink(url) } = {}) {
     const row = document.createElement('div');
     row.className = 'link-row';
     row.innerHTML = `
@@ -273,9 +280,18 @@
         <label>Link name<input class="link-label" placeholder="Sprint backlog"></label>
         <button type="button" class="remove" aria-label="Remove link">×</button>
       </div>
-      <label>URL<input class="link-url" type="url" placeholder="https://…"></label>`;
+      <label>URL<input class="link-url" type="url" placeholder="https://…"></label>
+      <label class="tab-option"><input class="link-tab" type="checkbox">Open in a new tab ↗</label>`;
     row.querySelector('.link-label').value = label;
-    row.querySelector('.link-url').value = url;
+    const address = row.querySelector('.link-url');
+    const tab = row.querySelector('.link-tab');
+    address.value = url;
+    tab.checked = newTab;
+    let auto = newTab === externalLink(url);
+    tab.addEventListener('change', () => { auto = false; });
+    address.addEventListener('input', () => {
+      if (auto) tab.checked = externalLink(address.value);
+    });
     row.querySelector('.remove').addEventListener('click', () => {
       editingTeam = true;
       row.remove();
@@ -338,10 +354,16 @@
     }
     const quickLinks = find('quick-links');
     quickLinks.hidden = !state.team.links.length;
-    quickLinks.replaceChildren(...state.team.links.map(({ label, url }) => {
+    quickLinks.replaceChildren(...state.team.links.map(({ label, url, newTab = externalLink(url) }) => {
       const link = document.createElement('a');
       link.textContent = label;
       link.href = url;
+      if (newTab) {
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.title = 'Opens in a new tab';
+        link.setAttribute('aria-label', label + ' (opens in a new tab)');
+      }
       return link;
     }));
   }
@@ -478,7 +500,7 @@
     row.querySelector('.link-label').select();
   }
   find('add-link').addEventListener('click', () => addLink());
-  find('current-link').addEventListener('click', () => addLink({ label: document.title, url: location.href }));
+  find('current-link').addEventListener('click', () => addLink({ label: document.title.trim() || project, url: location.href }));
   find('team-form').addEventListener('input', () => {
     editingTeam = true;
     find('links-error').hidden = true;
@@ -499,7 +521,7 @@
         row.querySelector(!label ? '.link-label' : '.link-url').focus();
         return;
       }
-      links.push({ label, url: url.href });
+      links.push({ label, url: url.href, newTab: row.querySelector('.link-tab').checked });
     }
     if (await update(latest => ({ ...latest, team: { name, links } }))) {
       editingTeam = false;
@@ -533,7 +555,8 @@
     const links = team.links.map(link => {
       const url = typeof link?.url === 'string' && teamUrl(link.url);
       if (!nonempty(link?.label) || !url) throw new Error('Each link needs a name and an HTTPS URL.');
-      return { label: link.label.trim(), url: url.href };
+      if (link.newTab !== undefined && typeof link.newTab !== 'boolean') throw new Error('Invalid link tab setting.');
+      return { label: link.label.trim(), url: url.href, newTab: link.newTab ?? externalLink(url.href) };
     });
     return { team: { name: team.name.trim(), links }, names: names.map(name => name.trim()), cues };
   }
@@ -554,7 +577,10 @@
     const file = new Blob([JSON.stringify(setup, null, 2)], { type: 'application/json' });
     const download = document.createElement('a');
     download.href = URL.createObjectURL(file);
-    download.download = 'standup-popcorn.json';
+    const name = state.team.name.replace(/[<>:"/\\|?*\u0000-\u001f\u202a-\u202e\u2066-\u2069]+/g, '-')
+      .replace(/^[ .-]+|[ .-]+$/g, '');
+    const reserved = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name);
+    download.download = (reserved ? '_' + name : name || 'standup-popcorn') + '.json';
     download.click();
     setTimeout(() => URL.revokeObjectURL(download.href), 30000);
   });

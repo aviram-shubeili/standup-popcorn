@@ -37,5 +37,48 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         expect(page.locator('#count')).to_have_text('1 of 2 left to draw')
         page.locator('#draw').click()
         expect(page.locator('#draw')).to_have_text('Start new round')
+
+        def export_setup():
+            with page.expect_download() as result:
+                page.locator('#export').click()
+            return result.value
+
+        page.locator('#transfer summary').click()
+        assert export_setup().suggested_filename == 'standup-popcorn.json'
+        page.locator('#settings summary').click()
+        page.locator('#team-name').fill('Orbit')
+        page.locator('#current-link').click()
+        expect(page.locator('.link-tab')).not_to_be_checked()
+        page.locator('.link-tab').check()
+        page.locator('#add-link').click()
+        page.locator('.link-label').last.fill('Notes')
+        page.locator('.link-url').last.fill('https://example.org/notes')
+        expect(page.locator('.link-tab').last).to_be_checked()
+        page.locator('#save-team').click()
+        links = page.locator('#quick-links a')
+        expect(links).to_have_count(2)
+        browser.route('https://example.org/**', lambda route: route.fulfill(
+            content_type='text/html', body='<body>Notes</body>'))
+        with browser.expect_page() as opened:
+            links.last.click()
+        notes = opened.value
+        expect(notes).to_have_url('https://example.org/notes')
+        assert notes.evaluate('window.opener === null')
+        expect(notes.locator('standup-popcorn')).to_have_count(0)
+        notes.close()
+        expect(page.locator('#draw')).to_have_text('Start new round')
+        page.locator('#settings summary').click()
+        page.locator('.link-tab').last.uncheck()
+        page.locator('#save-team').click()
+        expect(links.last).not_to_have_attribute('target', '_blank')
+        setup = export_setup()
+        assert setup.suggested_filename == 'Orbit.json'
+        page.locator('#file').set_input_files({
+            'name': setup.suggested_filename, 'mimeType': 'application/json',
+            'buffer': setup.path().read_bytes()})
+        page.locator('#apply').click()
+        expect(page.locator('#review')).to_be_hidden()
+        expect(links.first).to_have_attribute('target', '_blank')
+        expect(links.last).not_to_have_attribute('target', '_blank')
     finally:
         browser.close()
