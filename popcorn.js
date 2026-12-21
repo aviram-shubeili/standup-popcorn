@@ -1,0 +1,569 @@
+(() => {
+  const defaultTeam = { name: '', links: [] };
+  const defaultState = { names: [], picked: [], expanded: false, team: defaultTeam };
+  const host = document.createElement('standup-popcorn');
+  const panel = host.attachShadow({ mode: 'open' });
+  // Intercept board shortcuts before Azure's capture handlers. Native typing still runs.
+  for (const type of ['keydown', 'keypress', 'keyup']) {
+    window.addEventListener(type, event => {
+      if (event.target === host && panel.activeElement?.matches('input, textarea, select') &&
+          event.key !== 'Escape' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.stopImmediatePropagation();
+      }
+    }, true);
+  }
+  const defaultCues = [
+    'What changed since yesterday?',
+    'What are you working on today?',
+    'Anything blocked or needing help?',
+  ];
+  const bucket = `
+    <span class="bucket" aria-hidden="true">
+      <i class="corn"></i><i class="tub"></i><i class="rim"></i><i class="face"></i>
+    </span>`;
+  const styles = new CSSStyleSheet();
+  styles.replaceSync(`
+    :host { all: initial; position: fixed; z-index: 2147483000; right: 16px; bottom: 16px;
+      --ink: #242037; --teal: #064d50; --paper: #fff6df; --red: #c33532; --gold: #ffca56;
+      font: 14px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    button, input, textarea, select { font: inherit; color: inherit; }
+    button, select, summary { cursor: pointer; }
+    button { background: none; border: 0; padding: 6px; font-weight: 700; }
+    :focus-visible { outline: 3px solid #008b96; outline-offset: 2px; }
+    button:disabled { opacity: .45; cursor: default; }
+    button:enabled:hover, a:hover, summary:hover { filter: brightness(.88); }
+    .shell { display: grid; justify-items: end; }
+    .launch { display: flex; gap: 9px; align-items: center; color: var(--paper); background: var(--teal);
+      padding: 7px 17px 7px 11px; border: 2px solid var(--ink); border-radius: 32px;
+      font: bold 19px Georgia, serif; box-shadow: 0 3px var(--ink), 0 7px 18px #20172f33; }
+    .launch[aria-expanded=true] { display: none; }
+    .bucket { display: inline-block; position: relative; width: 1em; height: 1em; font-size: 32px; flex: none;
+      transform: rotate(-9deg); filter: drop-shadow(0 .045em 0 #241b34); }
+    .bucket i { position: absolute; display: block; }
+    .corn { background: #fff5be; width: .24em; height: .24em; border-radius: 50%; top: .02em; left: .36em;
+      box-shadow: .19em .045em #ffda77, -.19em .075em #ffe499, .29em .18em #fff4c5, -.27em .2em #ffcf58,
+      .08em .19em #fffced, -.08em .2em #ffe37c, 0 .22em .02em .115em #fff4bf; }
+    .tub { inset: 34% 11% 0; background: repeating-linear-gradient(90deg,#ed4840 0 14.3%,#fff3da 14.3% 28.6%);
+      clip-path: polygon(0 0,100% 0,86% 100%,14% 100%); }
+    .rim { background: var(--paper); top: 32%; left: 7%; width: 86%; height: 10%; border-radius: .04em; box-shadow: 0 .032em #782d37; }
+    .face { border-radius: 50%; background: var(--gold); width: 41%; height: 38%; left: 30%; top: 48%;
+      border: .025em solid var(--ink); }
+    .face::before, .face::after { content: ""; position: absolute; }
+    .face::before { top: 28%; left: 21%; width: 13%; height: 23%; border-radius: 50%; background: var(--ink); box-shadow: .15em 0 var(--ink); }
+    .face::after { top: 53%; left: 30%; width: 40%; height: 25%; border-bottom: .033em solid; border-radius: 50%; color: var(--ink); }
+    .panel { width: min(344px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto;
+      border-radius: 20px; background: var(--paper); border: 2px solid var(--ink);
+      box-shadow: 0 4px var(--ink), 0 14px 38px #21162b40; scrollbar-width: thin; }
+    .head { position: relative; padding: 14px 44px 21px; background: var(--teal); color: var(--paper); text-align: center; }
+    .head::after { position: absolute; content: ""; inset: auto 0 -5px; height: 15px; z-index: 1;
+      background: repeating-linear-gradient(90deg,#eb4e43 0 50%,#fff2d0 50% 100%) 0 0 / 12.5% 100%;
+      mask: radial-gradient(ellipse at 50% 0, black 70%, transparent 73%) 0 0 / 6.25% 100%; }
+    h2 { margin: 0; font: 900 30px/1.1 Georgia, serif; letter-spacing: -1.5px; text-shadow: 0 2px #b64633; }
+    h2::before, h2::after { content: "✦"; display: inline-block; margin: 0 10px; vertical-align: middle; color: var(--gold); font: 16px system-ui; text-shadow: none; }
+    #team { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 2px;
+      color: #ffda83; overflow-wrap: anywhere; }
+    .close { position: absolute; right: 9px; top: 10px; border-radius: 50%; background: #ffffff1c; width: 30px; height: 30px; font: 20px/16px system-ui; }
+    .stage { position: relative; text-align: center; padding: 21px 12px 14px; background:
+      linear-gradient(transparent 40%, var(--paper)), repeating-conic-gradient(from 6deg at 50% 49%, #ffe8ac 0deg 12deg, #fff1ca 12deg 24deg); }
+    .stage .bucket { font-size: 60px; margin-bottom: 4px; }
+    #caption, .eyebrow { display: block; color: #a6352e; text-transform: uppercase; font-size: 11px; font-weight: 800; letter-spacing: 1.65px; }
+    #speaker { display: block; font: bold 29px/1.12 Georgia, serif; letter-spacing: -.8px; overflow-wrap: anywhere; margin: 4px 0; }
+    .body { padding: 0 16px 12px; }
+    .primary { color: #fff9e7; background: var(--red); border-radius: 12px; border: 2px solid var(--ink);
+      box-shadow: 0 3px var(--ink); padding: 10px 12px; width: 100%; font-size: 16px; margin-bottom: 4px; }
+    .primary:enabled:active { transform: translateY(2px); box-shadow: 0 1px var(--ink); }
+    .primary:disabled { background: var(--teal); opacity: 1; }
+    .progress { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; margin-top: 7px; }
+    #undo, #reset { color: var(--teal); }
+    #track { height: 6px; border-radius: 4px; background: #eadcbf; overflow: hidden; margin: 2px 0 13px; }
+    #fill { display: block; height: 100%; background: var(--teal); transition: width .25s; }
+    .links { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 12px; }
+    .links a { border: 1px solid #c6cab1; border-radius: 8px; padding: 6px 9px; font-size: 13px; font-weight: 650;
+      text-decoration: none; color: var(--teal); background: #f6f2d8; overflow-wrap: anywhere; }
+    .links a::after { content: " ↗"; }
+    details { border-top: 1px dashed #cbbca4; }
+    summary { list-style: none; color: var(--teal); padding: 10px 0; font-weight: 700; }
+    summary::after { content: "+"; float: right; font: 18px/1 system-ui; }
+    details[open] summary::after { content: "−"; }
+    details p { margin: 0 0 9px; }
+    label { display: block; margin: 3px 0 5px; font-weight: 600; font-size: 13px; }
+    input, textarea, select { width: 100%; border: 1px solid #af9e83; border-radius: 8px; background: #fffdf6; padding: 8px; margin-bottom: 8px; }
+    textarea { resize: vertical; min-height: 68px; display: block; }
+    .save { background: var(--teal); color: white; padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; }
+    .buttons { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+    .link-row { padding: 9px; margin-bottom: 8px; background: #f7e9cb; border-radius: 10px; }
+    .link-row input { margin: 0; }
+    .link-row label { margin: 0; flex: 1; min-width: 0; }
+    .link-row .buttons { gap: 6px; align-items: center; flex-wrap: nowrap; margin-bottom: 6px; }
+    .remove { color: #952b26; font-size: 18px; }
+    .tools { display: flex; gap: 6px; margin: 4px 0 10px; flex-wrap: wrap; }
+    .tools button, #edit-cues { color: var(--teal); background: #efe4c6; border-radius: 8px; font-size: 13px; }
+    #edit-cues { margin-bottom: 10px; }
+    #cue-list p { overflow-wrap: anywhere; }
+    #welcome { text-align: center; margin: 0 0 12px; }
+    #transfer p { font-size: 13px; overflow-wrap: anywhere; }
+    #review { padding: 10px; background: #f7e9cb; border-radius: 10px; margin-bottom: 8px; }
+    #review-text { white-space: pre-line; max-height: 170px; overflow: auto; }
+    .error { color: #941919; }
+    .reveal { position: fixed; inset: 0; display: grid; place-items: center; overflow: hidden; pointer-events: none;
+      background: radial-gradient(ellipse at center,#24182b52,transparent 72%); animation: fade 1.35s both; }
+    .reveal-card { position: relative; max-width: min(740px,calc(100vw - 44px)); padding: 26px clamp(22px,5vw,60px) 32px;
+      border: 6px solid var(--red); border-radius: 30px; background: var(--paper); text-align: center;
+      box-shadow: inset 0 0 0 4px var(--gold),0 0 0 3px var(--ink),0 9px var(--ink),0 20px 60px #21162b66;
+      animation: pop .35s both; z-index: 1; }
+    .reveal-card .bucket { font-size: 78px; margin: -63px 0 8px; }
+    .reveal-card .eyebrow { font-size: 15px; }
+    .reveal-name { display: block; margin-top: 8px; font: bold clamp(30px,6vw,74px)/1.05 Georgia,serif; color: var(--teal); overflow-wrap: anywhere; }
+    .kernel { position: absolute; top: 50%; left: 50%; width: 18px; height: 18px; border-radius: 50%; background: #ffc662;
+      box-shadow: 7px -5px #fff6cf,-5px -4px #f5a851; animation: burst 1s cubic-bezier(.14,.75,.3,1) both; }
+    .kernel:nth-child(3n) { border-radius: 1px; width: 10px; background: var(--red); box-shadow: none; }
+    @keyframes fade { 0%,80% { opacity: 1; } 100% { opacity: 0; } }
+    @keyframes pop { from { transform: scale(.55) rotate(-6deg); opacity: 0; } 70% { transform: scale(1.05); } to { transform: scale(1); opacity: 1; } }
+    @keyframes burst { from { transform: scale(.4); opacity: 1; } 65% { opacity: 1; }
+      to { transform: translate(var(--x),var(--y)) rotate(var(--turn)); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .reveal, .reveal-card { animation: none; } #fill { transition: none; } }
+  `);
+  panel.adoptedStyleSheets = [styles];
+  panel.innerHTML = `
+    <div class="shell">
+      <section class="panel" id="panel" aria-labelledby="title" hidden>
+        <div class="head">
+          <span id="team"></span><h2 id="title">Popcorn</h2>
+          <button class="close" id="close" aria-label="Collapse Popcorn">×</button>
+        </div>
+        <div class="stage">
+          ${bucket}
+          <div role="status" aria-atomic="true"><span id="caption"></span><strong id="speaker"></strong></div>
+        </div>
+        <div class="body">
+          <p id="welcome" hidden>Enter your teammates below. Popcorn picks each person once per round.</p>
+          <button class="primary" id="draw">Pop a name</button>
+          <div class="progress"><span id="count"></span><button id="undo">↶ Undo pick</button></div>
+          <div id="track" aria-hidden="true"><span id="fill"></span></div>
+          <nav class="links" id="quick-links" aria-label="Team links" hidden></nav>
+          <details id="roster">
+            <summary>Team &amp; controls</summary>
+            <div id="manual-field">
+              <label for="manual">Call on someone</label>
+              <select id="manual"></select>
+            </div>
+            <label for="names">Names in the draw (one per line)</label>
+            <textarea id="names" rows="3" maxlength="4000" placeholder="Paste your team list"></textarea>
+            <div class="buttons"><button class="save" id="save">Save names</button><button id="reset">Start new round</button></div>
+          </details>
+          <details id="cues">
+            <summary>Update cues</summary>
+            <div id="cue-list"></div>
+            <button id="edit-cues">Edit cues</button>
+            <div id="cue-editor" hidden>
+              <label for="cue-text">One prompt per line</label>
+              <textarea id="cue-text" rows="5"></textarea>
+              <div class="buttons"><button class="save" id="save-cues">Save cues</button><button id="default-cues">Use defaults</button></div>
+            </div>
+          </details>
+          <details id="settings">
+            <summary>Team settings</summary>
+            <form id="team-form">
+              <label for="team-name">Team name</label>
+              <input id="team-name" maxlength="80" placeholder="Optional">
+              <strong>Quick links</strong>
+              <div id="team-links"></div>
+              <div class="tools">
+                <button type="button" id="add-link">+ Add link</button>
+                <button type="button" id="current-link">+ Use this page</button>
+              </div>
+              <p class="error" id="links-error" role="alert" hidden></p>
+              <button class="save" id="save-team" type="submit">Save team settings</button>
+            </form>
+          </details>
+          <details id="transfer">
+            <summary>Share team setup</summary>
+            <p>Includes saved names, links with filters, and update cues. Share this file with your team.</p>
+            <div class="tools">
+              <button id="export">Export JSON</button>
+              <button id="import">Import JSON</button>
+              <input id="file" type="file" accept=".json,application/json" hidden>
+            </div>
+            <div id="review" hidden>
+              <p id="review-text"></p>
+              <p>Replace this browser’s setup and start a fresh round? Unsaved edits will be lost.</p>
+              <button id="apply" class="save">Replace setup</button>
+              <button id="cancel-import">Cancel</button>
+            </div>
+            <p id="transfer-status" role="status"></p>
+          </details>
+          <p class="error" id="error" role="alert" hidden></p>
+        </div>
+      </section>
+      <button class="launch" id="launch" aria-controls="panel" aria-expanded="false">${bucket} Popcorn</button>
+    </div>
+    <div id="reveal-layer" aria-hidden="true"></div>
+    <template id="reveal-template">
+      <div class="reveal">
+        <div class="reveal-card">
+          ${bucket}
+          <span class="eyebrow">✦ Up next ✦</span>
+          <strong class="reveal-name"></strong>
+        </div>
+      </div>
+    </template>`;
+  if (document.documentElement) document.documentElement.append(host);
+  else document.addEventListener('DOMContentLoaded', () => document.documentElement.append(host), { once: true });
+
+  const find = id => panel.getElementById(id);
+  let state = defaultState;
+  let busy = true;
+  let edited = false;
+  let editingTeam = false;
+
+  function withTeamSettings(stored) {
+    if (!stored) return defaultState;
+    return stored.team ? stored : { ...stored, team: legacyTeam };
+  }
+
+  function remaining() {
+    return state.names.filter(name => !state.picked.includes(name));
+  }
+
+  function linkRow({ label = '', url = '' } = {}) {
+    const row = document.createElement('div');
+    row.className = 'link-row';
+    row.innerHTML = `
+      <div class="buttons">
+        <label>Link name<input class="link-label" placeholder="Sprint backlog"></label>
+        <button type="button" class="remove" aria-label="Remove link">×</button>
+      </div>
+      <label>URL<input class="link-url" type="url" placeholder="https://…"></label>`;
+    row.querySelector('.link-label').value = label;
+    row.querySelector('.link-url').value = url;
+    row.querySelector('.remove').addEventListener('click', () => {
+      editingTeam = true;
+      row.remove();
+      find('links-error').hidden = true;
+      find('add-link').focus();
+    });
+    return row;
+  }
+
+  function render() {
+    const available = remaining();
+    const current = state.picked.at(-1);
+    find('panel').hidden = !state.expanded;
+    if (!state.names.length && state.expanded && !edited) find('roster').open = true;
+    find('launch').setAttribute('aria-expanded', String(state.expanded));
+    find('caption').textContent = current ? 'Your turn' : 'Speaker draw';
+    find('speaker').textContent = current || (state.names.length ? 'Ready to pop' : 'Add your team');
+    const reveal = find('reveal-layer').firstElementChild;
+    if (reveal && (!state.expanded || reveal.dataset.speaker !== current)) reveal.remove();
+    const total = state.names.length;
+    find('welcome').hidden = !!total;
+    find('save').textContent = total ? 'Save names' : 'Start my standup';
+    find('save-cues').disabled = busy;
+    find('apply').disabled = busy;
+    find('export').disabled = busy;
+    find('cue-list').replaceChildren(...(state.cues ?? defaultCues).map(cue => {
+      const prompt = document.createElement('p');
+      prompt.textContent = cue;
+      return prompt;
+    }));
+    const finished = total > 0 && !available.length;
+    find('count').textContent = available.length ? `${available.length} of ${total} left to draw` : 'Everyone picked';
+    find('track').hidden = !total;
+    find('count').parentElement.hidden = !total;
+    find('fill').style.width = total ? `${100 * state.picked.length / total}%` : '0%';
+    find('manual-field').hidden = !total;
+    find('draw').hidden = !total;
+    find('draw').textContent = finished ? 'Start new round' : 'Pop a name';
+    find('draw').disabled = busy;
+    find('reset').hidden = !current || finished;
+    find('undo').disabled = busy || !current;
+    find('reset').disabled = busy || !current;
+    find('save').disabled = busy;
+    find('launch').disabled = busy;
+    find('close').disabled = busy;
+    find('manual').disabled = busy || !available.length;
+    find('manual').replaceChildren(
+      new Option('Choose a teammate', ''),
+      ...available.map(name => new Option(name, name))
+    );
+    if (!edited) find('names').value = state.names.join('\n');
+    find('team').textContent = state.team.name;
+    find('save-team').disabled = busy;
+    if (!editingTeam) {
+      find('team-name').value = state.team.name;
+      find('team-links').replaceChildren(...state.team.links.map(linkRow));
+    }
+    const quickLinks = find('quick-links');
+    quickLinks.hidden = !state.team.links.length;
+    quickLinks.replaceChildren(...state.team.links.map(({ label, url }) => {
+      const link = document.createElement('a');
+      link.textContent = label;
+      link.href = url;
+      return link;
+    }));
+  }
+
+  function showError(message) {
+    find('error').textContent = message;
+    find('error').hidden = !message;
+  }
+
+  async function update(change) {
+    if (busy) return false;
+    busy = true;
+    render();
+    try {
+      const stored = await chrome.storage.local.get(storageKey);
+      state = withTeamSettings(stored[storageKey]);
+      const next = change(state);
+      await chrome.storage.local.set({ [storageKey]: next });
+      state = next;
+      showError('');
+      return true;
+    } catch {
+      showError('Popcorn could not save. Try again.');
+      return false;
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  function revealSpeaker(name) {
+    const reveal = find('reveal-template').content.firstElementChild.cloneNode(true);
+    reveal.dataset.speaker = name;
+    reveal.querySelector('.reveal-name').textContent = name;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const kernelCount = 22;
+      for (let index = 0; index < kernelCount; index++) {
+        const angle = index * 2 * Math.PI / kernelCount;
+        const distance = 20 + (index % 4) * 5;
+        const kernel = document.createElement('i');
+        kernel.className = 'kernel';
+        kernel.style.setProperty('--x', `${Math.cos(angle) * distance}vw`);
+        kernel.style.setProperty('--y', `${Math.sin(angle) * distance}vh`);
+        kernel.style.setProperty('--turn', `${index * 52}deg`);
+        reveal.append(kernel);
+      }
+    }
+    find('reveal-layer').replaceChildren(reveal);
+    setTimeout(() => reveal.remove(), 1350);
+  }
+
+  async function pick(name) {
+    let selected = '';
+    if (await update(latest => {
+      const available = latest.names.filter(person => !latest.picked.includes(person));
+      selected = name || available[Math.floor(Math.random() * available.length)];
+      return available.includes(selected) ? { ...latest, picked: [...latest.picked, selected] } : latest;
+    }) && selected && state.picked.at(-1) === selected && !name) revealSpeaker(selected);
+  }
+
+  async function toggle() {
+    if (!await update(latest => ({ ...latest, expanded: !latest.expanded }))) return;
+    if (state.expanded) {
+      if (!state.names.length) find('roster').open = true;
+      find('close').focus();
+    } else {
+      find('launch').focus();
+    }
+  }
+
+  find('launch').addEventListener('click', toggle);
+  find('close').addEventListener('click', toggle);
+  panel.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && state.expanded) {
+      event.stopPropagation();
+      toggle();
+    }
+  });
+  function startRound() {
+    return update(latest => ({ ...latest, picked: [] }));
+  }
+
+  find('draw').addEventListener('click', () => {
+    if (remaining().length) pick();
+    else startRound();
+  });
+  find('manual').addEventListener('change', event => {
+    if (event.target.value) pick(event.target.value);
+  });
+  find('undo').addEventListener('click', () => update(latest => ({ ...latest, picked: latest.picked.slice(0, -1) })));
+  find('reset').addEventListener('click', startRound);
+  find('names').addEventListener('input', () => { edited = true; });
+  find('save').addEventListener('click', async () => {
+    const lines = find('names').value.split('\n').map(name => name.trim()).filter(Boolean);
+    const names = [...new Map(lines.map(name => [name.toLowerCase(), name])).values()];
+    if (!names.length && !state.names.length) {
+      find('names').focus();
+      return;
+    }
+    if (await update(latest => ({ ...latest, names, picked: latest.picked.filter(name => names.includes(name)) }))) {
+      edited = false;
+      find('roster').open = !names.length;
+      render();
+      (find('draw').hidden ? find('close') : find('draw')).focus();
+    }
+  });
+  find('edit-cues').addEventListener('click', () => {
+    find('cue-list').hidden = true;
+    find('edit-cues').hidden = true;
+    find('cue-editor').hidden = false;
+    find('cue-text').value = (state.cues ?? defaultCues).join('\n');
+    find('cue-text').focus();
+  });
+  find('default-cues').addEventListener('click', () => {
+    find('cue-text').value = defaultCues.join('\n');
+  });
+  find('save-cues').addEventListener('click', async () => {
+    const cues = find('cue-text').value.split('\n').map(line => line.trim()).filter(Boolean);
+    if (await update(latest => ({ ...latest, cues }))) {
+      find('cue-editor').hidden = true;
+      find('cue-list').hidden = false;
+      find('edit-cues').hidden = false;
+      find('edit-cues').focus();
+    }
+  });
+  function addLink(link) {
+    editingTeam = true;
+    const row = linkRow(link);
+    find('team-links').append(row);
+    row.querySelector('.link-label').select();
+  }
+  find('add-link').addEventListener('click', () => addLink());
+  find('current-link').addEventListener('click', () => addLink({ label: document.title, url: location.href }));
+  find('team-form').addEventListener('input', () => {
+    editingTeam = true;
+    find('links-error').hidden = true;
+  });
+  find('team-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const name = find('team-name').value.trim();
+    const links = [];
+    for (const row of find('team-links').children) {
+      const label = row.querySelector('.link-label').value.trim();
+      const address = row.querySelector('.link-url').value.trim();
+      if (!label && !address) continue;
+      const url = teamUrl(address);
+      if (!label || !url) {
+        const error = find('links-error');
+        error.textContent = !label ? 'Enter a link name.' : 'Enter an HTTPS URL without login details.';
+        error.hidden = false;
+        row.querySelector(!label ? '.link-label' : '.link-url').focus();
+        return;
+      }
+      links.push({ label, url: url.href });
+    }
+    if (await update(latest => ({ ...latest, team: { name, links } }))) {
+      editingTeam = false;
+      find('links-error').hidden = true;
+      find('settings').open = false;
+      render();
+      find('settings').querySelector('summary').focus();
+    }
+  });
+  function teamUrl(address) {
+    const url = URL.parse(address);
+    return url?.protocol === 'https:' && !url.username && !url.password ? url : null;
+  }
+
+  function parseSetup(text) {
+    const data = JSON.parse(text);
+    if (data?.format !== 'standup-popcorn' || data.version !== 1) {
+      throw new Error('Choose a Standup Popcorn version 1 setup file.');
+    }
+    const { team, names, cues } = data;
+    const nonempty = value => typeof value === 'string' && value.trim().length > 0;
+    if (typeof team?.name !== 'string' || team.name.length > 80 || !Array.isArray(team.links)) {
+      throw new Error('Invalid team settings.');
+    }
+    if (!Array.isArray(names) || !names.every(nonempty) || names.join('\n').length > 4000 ||
+        names.some(name => /[\r\n]/.test(name)) ||
+        new Set(names.map(name => name.trim().toLowerCase())).size !== names.length) {
+      throw new Error('Check the roster for duplicate or invalid names.');
+    }
+    if (!Array.isArray(cues) || !cues.every(nonempty)) throw new Error('Invalid update cues.');
+    const links = team.links.map(link => {
+      const url = typeof link?.url === 'string' && teamUrl(link.url);
+      if (!nonempty(link?.label) || !url) throw new Error('Each link needs a name and an HTTPS URL.');
+      return { label: link.label.trim(), url: url.href };
+    });
+    return { team: { name: team.name.trim(), links }, names: names.map(name => name.trim()), cues };
+  }
+
+  let pendingSetup;
+  function clearImport() {
+    pendingSetup = null;
+    find('review').hidden = true;
+    find('review-text').textContent = '';
+    find('transfer-status').textContent = '';
+  }
+
+  find('export').addEventListener('click', () => {
+    const setup = {
+      format: 'standup-popcorn', version: 1,
+      team: state.team, names: state.names, cues: state.cues ?? defaultCues,
+    };
+    const file = new Blob([JSON.stringify(setup, null, 2)], { type: 'application/json' });
+    const download = document.createElement('a');
+    download.href = URL.createObjectURL(file);
+    download.download = 'standup-popcorn.json';
+    download.click();
+    setTimeout(() => URL.revokeObjectURL(download.href), 30000);
+  });
+  find('import').addEventListener('click', () => find('file').click());
+  find('cancel-import').addEventListener('click', clearImport);
+  find('file').addEventListener('change', async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    event.target.value = '';
+    clearImport();
+    find('import').disabled = true;
+    try {
+      pendingSetup = parseSetup(await file.text());
+      const { team, names, cues } = pendingSetup;
+      find('review-text').textContent = [
+        team.name || 'Unnamed team',
+        `${names.length} speakers · ${team.links.length} links · ${cues.length} cues`,
+        names.join(', '),
+        ...team.links.map(link => `${link.label} — ${link.url}`),
+        ...cues,
+      ].join('\n');
+      find('review').hidden = false;
+      find('cancel-import').focus();
+    } catch (error) {
+      find('transfer-status').textContent = error instanceof SyntaxError ? 'Invalid JSON file.' : error.message;
+    } finally {
+      find('import').disabled = false;
+    }
+  });
+  find('apply').addEventListener('click', async () => {
+    const setup = pendingSetup;
+    if (!setup || !await update(() => ({ ...setup, expanded: true, picked: [] }))) return;
+    edited = false;
+    editingTeam = false;
+    find('cue-editor').hidden = true;
+    find('cue-list').hidden = false;
+    find('edit-cues').hidden = false;
+    find('links-error').hidden = true;
+    for (const details of panel.querySelectorAll('details')) details.open = false;
+    clearImport();
+    render();
+    (state.names.length ? find('draw') : find('names')).focus();
+    find('panel').scrollTop = 0;
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !changes[storageKey] || busy) return;
+    state = withTeamSettings(changes[storageKey].newValue);
+    render();
+  });
+  render();
+  chrome.storage.local.get(storageKey).then(stored => {
+    state = withTeamSettings(stored[storageKey]);
+  }).catch(() => showError('Popcorn storage is unavailable. Reload this page.')).finally(() => {
+    busy = false;
+    render();
+  });
+})();

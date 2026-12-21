@@ -1,0 +1,5 @@
+/dist/
+*.zip
+*.json
+!manifest.template.json
+__pycache__/

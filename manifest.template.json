@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Standup Popcorn",
+  "version": "0.5.0",
+  "description": "A playful speaker draw for team standups in Azure DevOps.",
+  "permissions": [
+    "storage"
+  ],
+  "content_scripts": [
+    {
+      "matches": [],
+      "run_at": "document_start",
+      "js": [
+        "deployment.js",
+        "popcorn.js"
+      ]
+    }
+  ]
+}
