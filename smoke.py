@@ -98,9 +98,15 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         expect(links.first).to_have_attribute('target', '_blank')
         expect(links.last).not_to_have_attribute('target', '_blank')
 
-        worker.evaluate("chrome.storage.local.set({releaseCheck: {tag: 'v99.0.0', at: Date.now()}})")
-        page.locator('#close').click()
-        page.locator('#launch').click()
+        worker.evaluate("() => { self.fetch = async () => new Response(null, {status: 503}) }")
+        page.locator('#check-now').click()
+        expect(page.locator('#check-status')).to_contain_text('Couldn’t check')
+        worker.evaluate("() => { self.fetch = async () => Response.json({tag_name: 'v0.0.0'}) }")
+        page.locator('#check-now').click()
+        expect(page.locator('#check-status')).to_contain_text('up to date')
+        worker.evaluate("() => { self.fetch = async () => Response.json({tag_name: 'v99.0.0'}) }")
+        page.locator('#check-now').click()
+        expect(page.locator('#update-link')).to_contain_text('v99.0.0')
         asset = 'Standup-Popcorn-v99.0.0.zip'
         requests = []
         def serve_zip(route):

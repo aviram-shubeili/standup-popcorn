@@ -139,6 +139,9 @@
     #about span { margin-right: auto; }
     #about a { color: var(--teal); font-weight: 650; text-decoration: none; }
     #about a:hover { text-decoration: underline; }
+    #check-now { flex-basis: 100%; background: #f6f2d8; border: 1px solid #c6cab1; border-radius: 8px; color: var(--teal); font-size: 13px; }
+    #check-status { margin: 0; width: 100%; text-align: center; }
+    #check-status:empty { display: none; }
     #review { padding: 10px; background: #f7e9cb; border-radius: 10px; margin-bottom: 8px; }
     #review-text { white-space: pre-line; max-height: 170px; overflow: auto; }
     .error { color: #941919; }
@@ -236,16 +239,18 @@
             </div>
             <p id="transfer-status" role="status"></p>
           </details>
+          </div>
           <div id="update-note" hidden>
             <a id="update-link" href="https://github.com/aviram-shubeili/standup-popcorn/releases/latest" target="_blank" rel="noopener noreferrer"></a>
             <small>Downloads the ZIP and opens the update guide.</small>
-          </div>
           </div>
           <p class="error" id="error" role="alert" hidden></p>
           <footer id="about" aria-label="About Standup Popcorn" hidden>
             <span id="installed-version"></span>
             <a href="https://aviram-shubeili.github.io/standup-popcorn/" target="_blank" rel="noopener noreferrer">Website ↗</a>
             <a href="https://github.com/aviram-shubeili/standup-popcorn" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+            <button id="check-now" type="button">Check for updates</button>
+            <p id="check-status" role="status"></p>
           </footer>
         </div>
       </section>
@@ -687,17 +692,28 @@
     find('update-note').querySelector('small').textContent = 'Open the release page to download the ZIP.';
     find('update-link').textContent = 'View latest release ↗';
   });
-  find('launch').addEventListener('click', async () => {
+  async function checkUpdates(manual) {
+    const button = find('check-now');
+    const status = find('check-status');
+    if (button.disabled) return;
+    button.disabled = true;
+    status.textContent = manual ? 'Checking GitHub…' : '';
     try {
-      const version = await chrome.runtime.sendMessage('check-update');
+      const version = await chrome.runtime.sendMessage(manual ? 'check-now' : 'check-update');
+      if (version !== null && typeof version !== 'string') throw new Error('Check failed');
       find('update-note').hidden = !version;
+      if (manual) status.textContent = version ? 'Update available above.' : 'You’re up to date!';
       if (!version) return;
       const link = find('update-link');
       link.textContent = '↓ Download Popcorn v' + version;
     } catch {
-      // An offline update check should never interrupt the draw.
+      if (manual) status.textContent = 'Couldn’t check GitHub. Try again later.';
+    } finally {
+      button.disabled = false;
     }
-  });
+  }
+  find('launch').addEventListener('click', () => checkUpdates(false));
+  find('check-now').addEventListener('click', () => checkUpdates(true));
   render();
   chrome.storage.local.get(storageKey).then(stored => {
     enabled = !!stored[storageKey];

@@ -70,6 +70,8 @@ On the other machine, select **Import JSON**, review the preview, and choose **R
 
 Popcorn checks the latest public GitHub release at most once a day when you open the panel. The check sends no team settings or project URL. Starting with v0.10.0, click **Download Popcorn** in the update notice to start the versioned ZIP download and open the illustrated guide. On earlier versions, use the [web update guide](https://aviram-shubeili.github.io/standup-popcorn/update.html).
 
+To check immediately, open Popcorn and click **Check for updates** below the installed version. The Website and GitHub links open in a new tab.
+
 1. Extract the ZIP. Copy the contents into the **original Popcorn folder**, replacing the existing files. Keep `manifest.json` at the top level. For a Git clone, run `git pull --ff-only` instead.
 2. Click **Reload** on the Popcorn card in `chrome://extensions` or `edge://extensions`.
 3. Refresh Azure DevOps and open Popcorn.
