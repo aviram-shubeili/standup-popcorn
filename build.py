@@ -1,6 +1,7 @@
 """Validate the extension and package its runtime files without project or team data."""
 import json
 import os
+import struct
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -17,6 +18,12 @@ guide = readme.partition('<!-- install-guide -->')[2].partition('<!-- source-gui
 if not guide:
     raise ValueError('Missing installation guide')
 with ZipFile(root / 'Standup-Popcorn.zip', 'w', ZIP_DEFLATED) as archive:
-    for name in ('manifest.json', 'popcorn.js', 'updates.js'):
+    for size, name in manifest['icons'].items():
+        if name != f'icons/popcorn-{int(size)}.png':
+            raise ValueError(f'Unexpected icon path: {name}')
+        png = (root / name).read_bytes()
+        if not png.startswith(b'\x89PNG\r\n\x1a\n') or struct.unpack('>II', png[16:24]) != (int(size), int(size)):
+            raise ValueError(f'Expected a {size}x{size} PNG: {name}')
+    for name in ('manifest.json', 'popcorn.js', 'updates.js', *manifest['icons'].values()):
         archive.write(root / name, name)
     archive.writestr('README.md', '# Standup Popcorn\n\n' + guide + '\n')

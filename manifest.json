@@ -1,7 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Standup Popcorn",
-  "version": "0.6.0",
+  "version": "0.7.0",
+  "icons": {
+    "16": "icons/popcorn-16.png",
+    "24": "icons/popcorn-24.png",
+    "32": "icons/popcorn-32.png",
+    "48": "icons/popcorn-48.png",
+    "64": "icons/popcorn-64.png",
+    "128": "icons/popcorn-128.png"
+  },
   "description": "A playful speaker draw for team standups in Azure DevOps.",
   "permissions": [
     "storage"
