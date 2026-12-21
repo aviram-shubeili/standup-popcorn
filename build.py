@@ -28,8 +28,10 @@ output.mkdir(exist_ok=True)
     "const storageKey = 'standupPopcorn';\nconst legacyTeam = { name: '', links: [] };\n",
     encoding="utf-8",
 )
-for name in ("popcorn.js", "README.md"):
-    shutil.copyfile(root / name, output / name)
+shutil.copyfile(root / "popcorn.js", output / "popcorn.js")
+readme = (root / "README.md").read_text(encoding="utf-8")
+guide = readme.partition("<!-- install-guide -->")[2].partition("<!-- source-guide -->")[0].strip()
+(output / "README.md").write_text("# Standup Popcorn\n\n" + guide + "\n", encoding="utf-8")
 with ZipFile(root / "Standup-Popcorn.zip", "w", ZIP_DEFLATED) as package:
     for name in ("manifest.json", "deployment.js", "popcorn.js", "README.md"):
         package.write(output / name, name)
