@@ -134,6 +134,11 @@
     #update-note { border: 1px dashed #ad7127; border-radius: 12px; background: #ffe6a5; padding: 10px; text-align: center; }
     #update-link { display: block; font-weight: 750; color: var(--teal); }
     #update-note small { display: block; margin-top: 3px; }
+    #about { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-top: 1px dashed #cbbca4;
+      padding-top: 10px; margin-top: 6px; color: #695d4c; font-size: 12px; }
+    #about span { margin-right: auto; }
+    #about a { color: var(--teal); font-weight: 650; text-decoration: none; }
+    #about a:hover { text-decoration: underline; }
     #review { padding: 10px; background: #f7e9cb; border-radius: 10px; margin-bottom: 8px; }
     #review-text { white-space: pre-line; max-height: 170px; overflow: auto; }
     .error { color: #941919; }
@@ -237,6 +242,11 @@
           </div>
           </div>
           <p class="error" id="error" role="alert" hidden></p>
+          <footer id="about" aria-label="About Standup Popcorn" hidden>
+            <span id="installed-version"></span>
+            <a href="https://aviram-shubeili.github.io/standup-popcorn/" target="_blank" rel="noopener noreferrer">Website ↗</a>
+            <a href="https://github.com/aviram-shubeili/standup-popcorn" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          </footer>
         </div>
       </section>
       <button class="launch" id="launch" aria-controls="panel" aria-expanded="false">${bucket} Popcorn</button>
@@ -631,6 +641,8 @@
     return;
   }
 
+  find('installed-version').textContent = 'Popcorn v' + chrome.runtime.getManifest().version;
+  find('about').hidden = false;
   find('enable').addEventListener('click', async () => {
     if (busy) return;
     busy = true;
