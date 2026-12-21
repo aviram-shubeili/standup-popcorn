@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Standup Popcorn · Who’s up next?</title>
+  <meta name="description" content="Try a random speaker draw for Azure DevOps standups. Download the Chrome and Edge extension and share your team's setup.">
+  <link rel="stylesheet" href="site.css">
+  <script src="popcorn.js" data-playground defer></script>
+</head>
+<body>
+  <header>
+    <a href="#" class="brand">✦ Standup Popcorn</a>
+    <nav><a href="#setup">Setup guide</a><a href="https://github.com/aviram-shubeili/standup-popcorn">GitHub ↗</a></nav>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="intro">
+        <div class="kicker">For Azure DevOps</div>
+        <h1>Standup<br><em>Popcorn</em></h1>
+        <p>Does Alex always go first? Draw a name right on your board. Everyone gets a turn before anyone comes up twice.</p>
+        <div class="actions">
+          <a class="download" href="https://github.com/aviram-shubeili/standup-popcorn/releases/latest/download/Standup-Popcorn.zip">Download Popcorn ↓</a>
+          <a class="watch" href="#demo-video">▶ Watch demo</a>
+        </div>
+        <small>Chrome &amp; Edge · ZIP file · Requires Developer mode</small>
+      </div>
+      <div class="play">
+        <h2>Try it here</h2>
+        <div id="demo"></div>
+        <p>Try your own names. They stay in this tab.</p>
+      </div>
+    </section>
+    <section class="guide" id="setup">
+      <div class="guide-inner">
+        <div>
+          <div class="kicker">First time here?</div>
+          <h2>Set up Popcorn</h2>
+          <ol>
+            <li>Extract the downloaded ZIP into a folder you’ll keep.</li>
+            <li>Open <code>chrome://extensions</code> or <code>edge://extensions</code>. Turn on <b>Developer mode</b>.</li>
+            <li>Click <b>Load unpacked</b> and select the folder containing <code>manifest.json</code>.</li>
+            <li>Refresh your Azure DevOps board. Open <b>Popcorn</b> in the bottom right and click <b>Use this project</b>.</li>
+            <li>Enter names or open <b>Share team setup → Import JSON</b> to use a teammate’s file.</li>
+          </ol>
+        </div>
+        <video controls playsinline preload="metadata" aria-label="Narrated setup guide with captions" src="media/setup.mp4#t=1"></video>
+      </div>
+      <div class="guide-inner" id="demo-video">
+        <div><div class="kicker">See it in action</div><h2>Who’s up next?</h2>
+        <p>Pick a speaker, switch boards mid-turn, and hand the next meeting to a teammate. Watch a round with Team Orbit.</p></div>
+        <video controls playsinline preload="metadata" aria-label="Narrated standup demo with captions" src="media/demo.mp4#t=11"></video>
+      </div>
+    </section>
+  </main>
+  <footer>Standup Popcorn &nbsp; ✦ &nbsp; <a href="https://github.com/aviram-shubeili/standup-popcorn/releases/latest">Release notes</a></footer>
+</body>
+</html>

@@ -1,7 +1,27 @@
-(() => {
+(function mountPopcorn() {
+  const playground = document.currentScript?.hasAttribute('data-playground');
+  const projectUrl = () => {
+    const [org, project] = location.pathname.split('/').slice(1);
+    if (!org || !project || project.startsWith('_')) return '';
+    return [org, project].map(part => decodeURIComponent(part)).join('/');
+  };
+  const project = playground ? 'Playground' : projectUrl();
+  const lifetime = new AbortController();
+  if (!playground) {
+    // Remount on cross-project navigation without disturbing the board or unsaved work.
+    window.navigation?.addEventListener('currententrychange', () => {
+      if (projectUrl() === project) return;
+      lifetime.abort();
+      mountPopcorn();
+    }, { signal: lifetime.signal });
+    if (!project) return;
+  }
+  const storageKey = 'project:' + project.toLowerCase();
   const defaultTeam = { name: '', links: [] };
   const defaultState = { names: [], picked: [], expanded: false, team: defaultTeam };
+  const demoState = { ...defaultState, expanded: true, names: ['Alex', 'Jamie', 'Sam', 'Morgan'] };
   const host = document.createElement('standup-popcorn');
+  lifetime.signal.addEventListener('abort', () => host.remove());
   const panel = host.attachShadow({ mode: 'open' });
   // Intercept board shortcuts before Azure's capture handlers. Native typing still runs.
   for (const type of ['keydown', 'keypress', 'keyup']) {
@@ -10,7 +30,7 @@
           event.key !== 'Escape' && !event.ctrlKey && !event.metaKey && !event.altKey) {
         event.stopImmediatePropagation();
       }
-    }, true);
+    }, { capture: true, signal: lifetime.signal });
   }
   const defaultCues = [
     'What changed since yesterday?',
@@ -125,6 +145,13 @@
       to { transform: translate(var(--x),var(--y)) rotate(var(--turn)); opacity: 0; } }
     @media (prefers-reduced-motion: reduce) { .reveal, .reveal-card { animation: none; } #fill { transition: none; } }
   `);
+  if (playground) {
+    styles.insertRule(':host { position: static; display: block; }', styles.cssRules.length);
+    styles.insertRule('.panel { max-height: none; width: min(360px, 100%); }', styles.cssRules.length);
+    styles.insertRule('.shell { display: block; }', styles.cssRules.length);
+    styles.insertRule('#close, #settings, #transfer, #cues, #manual-field { display: none; }', styles.cssRules.length);
+    styles.insertRule('.reveal { z-index: 100; }', styles.cssRules.length);
+  }
   panel.adoptedStyleSheets = [styles];
   panel.innerHTML = `
     <div class="shell">
@@ -138,6 +165,11 @@
           <div role="status" aria-atomic="true"><span id="caption"></span><strong id="speaker"></strong></div>
         </div>
         <div class="body">
+          <div id="project-setup" hidden>
+            <p>Enable Popcorn for <strong id="project-name"></strong>?</p>
+            <button id="enable" class="primary">Use this project</button>
+          </div>
+          <div id="meeting" hidden>
           <p id="welcome" hidden>Enter your teammates below. Popcorn picks each person once per round.</p>
           <button class="primary" id="draw">Pop a name</button>
           <div class="progress"><span id="count"></span><button id="undo">↶ Undo pick</button></div>
@@ -194,6 +226,8 @@
             </div>
             <p id="transfer-status" role="status"></p>
           </details>
+          <p id="update-note" hidden><a id="update-link" target="_blank" rel="noopener noreferrer"></a></p>
+          </div>
           <p class="error" id="error" role="alert" hidden></p>
         </div>
       </section>
@@ -209,18 +243,22 @@
         </div>
       </div>
     </template>`;
-  if (document.documentElement) document.documentElement.append(host);
-  else document.addEventListener('DOMContentLoaded', () => document.documentElement.append(host), { once: true });
+  if (playground) document.getElementById('demo').append(host);
+  else if (document.documentElement) document.documentElement.append(host);
+  else document.addEventListener('DOMContentLoaded', () => document.documentElement.append(host), { once: true, signal: lifetime.signal });
 
   const find = id => panel.getElementById(id);
-  let state = defaultState;
+  let state = playground ? demoState : defaultState;
+  let enabled = playground;
+  find('project-name').textContent = project;
+  if (playground) find('roster').querySelector('summary').textContent = 'Try your own names';
   let busy = true;
   let edited = false;
   let editingTeam = false;
 
   function withTeamSettings(stored) {
     if (!stored) return defaultState;
-    return stored.team ? stored : { ...stored, team: legacyTeam };
+    return stored.team ? stored : { ...stored, team: defaultTeam };
   }
 
   function remaining() {
@@ -250,11 +288,14 @@
   function render() {
     const available = remaining();
     const current = state.picked.at(-1);
+    find('project-setup').hidden = enabled;
+    find('meeting').hidden = !enabled;
+    find('enable').disabled = busy;
     find('panel').hidden = !state.expanded;
-    if (!state.names.length && state.expanded && !edited) find('roster').open = true;
+    if (enabled && !state.names.length && state.expanded && !edited) find('roster').open = true;
     find('launch').setAttribute('aria-expanded', String(state.expanded));
-    find('caption').textContent = current ? 'Your turn' : 'Speaker draw';
-    find('speaker').textContent = current || (state.names.length ? 'Ready to pop' : 'Add your team');
+    find('caption').textContent = !enabled ? 'Welcome' : current ? 'Your turn' : 'Speaker draw';
+    find('speaker').textContent = !enabled ? 'Set up Popcorn' : current || (state.names.length ? 'Ready to pop' : 'Add your team');
     const reveal = find('reveal-layer').firstElementChild;
     if (reveal && (!state.expanded || reveal.dataset.speaker !== current)) reveal.remove();
     const total = state.names.length;
@@ -315,6 +356,10 @@
     busy = true;
     render();
     try {
+      if (playground || !enabled) {
+        state = change(state);
+        return true;
+      }
       const stored = await chrome.storage.local.get(storageKey);
       state = withTeamSettings(stored[storageKey]);
       const next = change(state);
@@ -364,7 +409,7 @@
   async function toggle() {
     if (!await update(latest => ({ ...latest, expanded: !latest.expanded }))) return;
     if (state.expanded) {
-      if (!state.names.length) find('roster').open = true;
+      if (enabled && !state.names.length) find('roster').open = true;
       find('close').focus();
     } else {
       find('launch').focus();
@@ -374,7 +419,7 @@
   find('launch').addEventListener('click', toggle);
   find('close').addEventListener('click', toggle);
   panel.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && state.expanded) {
+    if (!playground && event.key === 'Escape' && state.expanded) {
       event.stopPropagation();
       toggle();
     }
@@ -554,13 +599,59 @@
     (state.names.length ? find('draw') : find('names')).focus();
     find('panel').scrollTop = 0;
   });
-  chrome.storage.onChanged.addListener((changes, area) => {
+  if (playground) {
+    busy = false;
+    render();
+    return;
+  }
+
+  find('enable').addEventListener('click', async () => {
+    if (busy) return;
+    busy = true;
+    render();
+    try {
+      const saved = await chrome.storage.local.get([storageKey, 'standupPopcorn', 'migratedProject']);
+      const previous = saved.migratedProject ? null : saved.standupPopcorn;
+      const initial = withTeamSettings(saved[storageKey] ?? previous);
+      const next = { ...initial, expanded: true };
+      const changes = { [storageKey]: next };
+      if (previous && !saved[storageKey]) changes.migratedProject = storageKey;
+      await chrome.storage.local.set(changes);
+      state = next;
+      enabled = true;
+      showError('');
+    } catch {
+      showError('Could not enable this project. Please try again.');
+    } finally {
+      busy = false;
+      render();
+      if (enabled) (state.names.length ? find('draw') : find('names')).focus();
+    }
+  });
+
+  function onStorageChange(changes, area) {
     if (area !== 'local' || !changes[storageKey] || busy) return;
+    enabled = !!changes[storageKey].newValue;
     state = withTeamSettings(changes[storageKey].newValue);
     render();
+  }
+  chrome.storage.onChanged.addListener(onStorageChange);
+  lifetime.signal.addEventListener('abort', () => chrome.storage.onChanged.removeListener(onStorageChange));
+  find('launch').addEventListener('click', async () => {
+    try {
+      const version = await chrome.runtime.sendMessage('check-update');
+      if (!version) return;
+      const link = find('update-link');
+      link.href = 'https://github.com/aviram-shubeili/standup-popcorn/releases/latest';
+      link.textContent = 'Fresh batch available! See version ' + version;
+      find('update-note').hidden = false;
+    } catch {
+      // An offline update check should never interrupt the draw.
+    }
   });
   render();
   chrome.storage.local.get(storageKey).then(stored => {
+    enabled = !!stored[storageKey];
     state = withTeamSettings(stored[storageKey]);
   }).catch(() => showError('Popcorn storage is unavailable. Reload this page.')).finally(() => {
     busy = false;

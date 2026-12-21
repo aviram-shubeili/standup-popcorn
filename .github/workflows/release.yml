@@ -1,0 +1,27 @@
+name: Publish Standup Popcorn
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and package extension
+        run: |
+          node --check popcorn.js
+          node --check updates.js
+          python3 build.py
+          python3 -m zipfile -t Standup-Popcorn.zip
+      - name: Test the release ZIP in Chromium
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+          python3 smoke.py
+      - name: Publish versioned release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" Standup-Popcorn.zip --verify-tag --generate-notes --title "Standup Popcorn $GITHUB_REF_NAME"

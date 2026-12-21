@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://aviram-shubeili.github.io/standup-popcorn/"><strong>Try the playground</strong></a> &nbsp; · &nbsp; <a href="https://github.com/aviram-shubeili/standup-popcorn/releases/latest/download/Standup-Popcorn.zip"><strong>Download Popcorn for Chrome and Edge</strong></a><br><br>
   <strong>Does Alex always go first just because his name starts with A?</strong><br>
   Draw the next speaker right on your Azure DevOps board. Everyone gets a turn before anyone comes up twice.
 </p>
@@ -12,7 +13,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="media/demo.mp4">▶ Watch the demo · 37 sec</a></strong> &nbsp; · &nbsp; <strong><a href="media/setup.mp4">▶ Set up Popcorn · 50 sec</a></strong>
+  <strong><a href="media/demo.mp4">▶ Watch the demo · 37 sec</a></strong> &nbsp; · &nbsp; <strong><a href="media/setup.mp4">▶ Set up Popcorn · 54 sec</a></strong>
 </p>
 
 ## 🍿 A round with Team Orbit
@@ -26,16 +27,16 @@ The demo and screenshots use fictional team and work item data.
 
 ## Get started
 
-**Running your first standup?** [Watch the narrated setup walkthrough](media/setup.mp4) or follow the steps below. If you’re preparing a ZIP for your team, see [Build from source](#build-from-source).
+**Running your first standup?** [Watch the narrated setup walkthrough](media/setup.mp4) or follow the steps below. Developers can [load a clone directly](#develop-and-release).
 
 <!-- install-guide -->
 ### Install in Chrome or Edge
 
-1. Ask a teammate for `Standup-Popcorn.zip` and, if available, the team’s `standup-popcorn.json` file.
+1. [Download Standup-Popcorn.zip](https://github.com/aviram-shubeili/standup-popcorn/releases/latest/download/Standup-Popcorn.zip). If your team has a setup file, ask the facilitator for a copy.
 2. On Windows, right-click the ZIP, choose **Extract All**, then **Extract**. Keep the extracted folder in a permanent location.
 3. Type `chrome://extensions` or `edge://extensions` in the address bar, press Enter, and enable **Developer mode**.
 4. Choose **Load unpacked** and select the folder containing `manifest.json`.
-5. Refresh your Azure DevOps project page and click **Popcorn** in the bottom-right corner.
+5. Refresh a project page on `dev.azure.com`. Click **Popcorn** in the bottom-right corner, check the project name, and select **Use this project**.
 
 ### Run your first standup
 
@@ -58,19 +59,23 @@ In **Update cues**, choose **Edit cues**, enter one prompt per line, and click *
 
 Save your edits, then choose **Share team setup → Export JSON**. Review the names and URLs, including filters, before sending the file to another facilitator.
 
-On the other machine, select **Import JSON**, review the preview, and choose **Replace setup**. This starts a fresh round. Each browser profile stores one team locally. Export again to share later changes.
+On the other machine, select **Import JSON**, review the preview, and choose **Replace setup**. This starts a fresh round. Each browser profile stores a separate team and round for each Azure DevOps project. Export again to share later changes.
 
 ### Update the extension
 
-Replace the files in the folder you originally loaded, click **Reload** on the browser’s extension card, and refresh Azure DevOps.
+Popcorn checks the latest public GitHub release at most once a day when you open the panel. The check sends no team settings or project URL. Follow the update notice to the release page.
+
+For a ZIP installation, extract the new version into the same folder. For a clone, run `git pull`. Then click **Reload** on the extension card and refresh Azure DevOps. When upgrading from a project-specific build, export your setup first. Enable your original project first to migrate the previous setup, or import the saved JSON if you changed installation folders.
+
+### Site access
+
+The extension runs on `dev.azure.com` so it can offer setup on any project. Each project needs its own opt-in before showing a roster. The playground runs in memory and forgets names when you refresh.
 
 <!-- source-guide -->
-## Build from source
+## Develop and release
 
-Run this command from the repository root with Python 3. Replace the example URL with your Azure DevOps project root.
+Clone this repository and use **Load unpacked** on its root folder. The checked-in `manifest.json` works directly in Chrome and Edge.
 
-```sh
-python build.py "https://dev.azure.com/example-org/example-project"
-```
+To make a distributable ZIP, run `python build.py` with Python 3. To run the browser smoke test, install Playwright with `python -m pip install playwright`, run `python -m playwright install chromium`, then run `python smoke.py`.
 
-The build creates a `dist` folder for local installation and a `Standup-Popcorn.zip` archive for teammates. The extension runs on pages under the configured project.
+For a release, update the version in `manifest.json` and push a matching tag such as `v0.6.0`. GitHub Actions checks the tag and scripts, packages the extension, tests the ZIP in Chromium, and publishes the release asset and notes.
