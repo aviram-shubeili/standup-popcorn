@@ -646,7 +646,8 @@
     return;
   }
 
-  find('installed-version').textContent = 'Popcorn v' + chrome.runtime.getManifest().version;
+  const installedVersion = chrome.runtime.getManifest().version;
+  find('installed-version').textContent = 'Popcorn v' + installedVersion;
   find('about').hidden = false;
   find('enable').addEventListener('click', async () => {
     if (busy) return;
@@ -702,7 +703,9 @@
       const version = await chrome.runtime.sendMessage(manual ? 'check-now' : 'check-update');
       if (version !== null && typeof version !== 'string') throw new Error('Check failed');
       find('update-note').hidden = !version;
-      if (manual) status.textContent = version ? 'Update available above.' : 'You’re up to date!';
+      if (manual) status.textContent = version
+        ? `v${installedVersion} → v${version} available above.`
+        : `✓ Popcorn v${installedVersion} is up to date.`;
       if (!version) return;
       const link = find('update-link');
       link.textContent = '↓ Download Popcorn v' + version;
