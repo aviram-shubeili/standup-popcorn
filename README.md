@@ -52,6 +52,10 @@ The demo and screenshots use fictional team and work item data.
 
 ### Make it yours
 
+**Optional speaker timer.** Click **Show timer** under the speaker’s name to try it for one round. Each random or manual pick starts a fresh countdown. At zero, “🍿 Leave some popcorn for others!” pops up for four seconds. The facilitator chooses when to move on. **Hide timer** stops the timer and reminders for this round.
+
+The timer starts off by default. In **Team settings**, set **Seconds per speaker** (90 by default) and check **Show timer by default** to enable it for future rounds. The team JSON includes these preferences. Older files work with the timer off.
+
 In **Team settings**, enter your team name. Open a board with your usual filters and select **Use this page** to save the view. Edit the link name and click **Save team settings**. Use **Add link** to enter another HTTPS URL manually.
 
 Links outside `dev.azure.com` open in a new tab by default. Change **Open in a new tab** on any link. The ↗ marks links that open a new tab. Popcorn stays on Azure DevOps, so you can check a document and return to the same round.

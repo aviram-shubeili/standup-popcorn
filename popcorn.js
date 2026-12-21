@@ -17,7 +17,8 @@
     if (!project) return;
   }
   const storageKey = 'project:' + project.toLowerCase();
-  const defaultTeam = { name: '', links: [] };
+  const defaultTimer = { enabled: false, seconds: 90 };
+  const defaultTeam = { name: '', links: [], timer: defaultTimer };
   const defaultState = { names: [], picked: [], expanded: false, team: defaultTeam };
   const demoState = { ...defaultState, expanded: true, names: ['Alex', 'Jamie', 'Sam', 'Morgan'] };
   const host = document.createElement('standup-popcorn');
@@ -88,6 +89,21 @@
     .stage { position: relative; text-align: center; padding: 21px 12px 14px; background:
       linear-gradient(transparent 40%, var(--paper)), repeating-conic-gradient(from 6deg at 50% 49%, #ffe8ac 0deg 12deg, #fff1ca 12deg 24deg); }
     .stage .bucket { font-size: 60px; margin-bottom: 4px; }
+    #timer-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px; margin-top: 3px;
+      color: var(--teal); font-size: 12px; border-radius: 20px; }
+    #timer-toggle:hover { text-decoration: underline; }
+    #timer-toggle[aria-pressed="true"] { background: var(--teal); color: var(--paper); }
+    #clock { color: var(--gold); font: 750 16px/1.25 system-ui; font-variant-numeric: tabular-nums; }
+    #timer-options { background: #f7e9cb; border-radius: 10px; padding: 10px; margin: 0 0 10px; }
+    #timer-options label { display: flex; align-items: center; gap: 7px; margin: 0; }
+    #timer-options input { margin: 0; width: 72px; }
+    #timer-options #timer-default { width: 16px; height: 16px; accent-color: var(--teal); }
+    #timer-options label + label { margin-top: 8px; justify-content: space-between; }
+    #nudge { position: fixed; bottom: 14%; left: 50%; transform: translateX(-50%); width: max-content;
+      max-width: 90vw; z-index: 101; pointer-events: none; }
+    #nudge strong { display: block; background: var(--gold); border: 2px solid var(--ink); border-radius: 18px;
+      box-shadow: 0 4px var(--ink); padding: 13px 21px; text-align: center; font: bold 22px Georgia,serif; }
+    @media (prefers-reduced-motion: no-preference) { #nudge strong { animation: pop .35s both; } }
     #caption, .eyebrow { display: block; color: #a6352e; text-transform: uppercase; font-size: 11px; font-weight: 800; letter-spacing: 1.65px; }
     #speaker { display: block; font: bold 29px/1.12 Georgia, serif; letter-spacing: -.8px; overflow-wrap: anywhere; margin: 4px 0; }
     .body { padding: 0 16px 12px; }
@@ -181,6 +197,9 @@
         <div class="stage">
           ${bucket}
           <div role="status" aria-atomic="true"><span id="caption"></span><strong id="speaker"></strong></div>
+          <button id="timer-toggle" title="Change the speaker timer for this round">
+            <span id="clock" role="timer"></span><span id="timer-label"></span>
+          </button>
         </div>
         <div class="body">
           <div id="project-setup" hidden>
@@ -209,6 +228,10 @@
             <form id="team-form">
               <label for="names">Names in the draw (one per line)</label>
               <textarea id="names" rows="3" maxlength="4000" placeholder="Paste your team list"></textarea>
+              <div id="timer-options">
+                <label><input id="timer-default" type="checkbox">Show timer by default</label>
+                <label>Seconds per speaker<input id="timer-seconds" type="number" min="5" max="3600" required></label>
+              </div>
               <div id="team-extras">
                 <label for="team-name">Team name</label>
                 <input id="team-name" maxlength="80" placeholder="Optional">
@@ -256,6 +279,7 @@
       </section>
       <button class="launch" id="launch" aria-controls="panel" aria-expanded="false">${bucket} Popcorn</button>
     </div>
+    <div id="nudge" role="status" hidden><strong>🍿 Leave some popcorn for others!</strong></div>
     <div id="reveal-layer" aria-hidden="true"></div>
     <template id="reveal-template">
       <div class="reveal">
@@ -274,13 +298,53 @@
   let state = playground ? demoState : defaultState;
   let enabled = playground;
   find('project-name').textContent = project;
-  if (playground) find('settings').querySelector('summary').textContent = 'Try your own names';
+  if (playground) find('settings').querySelector('summary').textContent = 'Names & timer';
   let busy = true;
   let editingTeam = false;
 
   function withTeamSettings(stored) {
     if (!stored) return defaultState;
-    return stored.team ? stored : { ...stored, team: defaultTeam };
+    return { ...stored, team: { ...defaultTeam, ...stored.team } };
+  }
+
+  const timerEnabled = round => round.showTimer ?? round.team.timer.enabled;
+  let tick, dismiss, activeDeadline;
+  function stopClock() {
+    clearTimeout(tick);
+    clearTimeout(dismiss);
+    find('nudge').hidden = true;
+    activeDeadline = null;
+  }
+  lifetime.signal.addEventListener('abort', stopClock);
+
+  function renderClock(current) {
+    const visible = enabled && state.expanded && state.names.length > 0;
+    const on = visible && timerEnabled(state);
+    const toggle = find('timer-toggle');
+    toggle.hidden = !visible;
+    toggle.disabled = busy;
+    toggle.setAttribute('aria-pressed', String(on));
+    find('timer-label').textContent = on ? 'Hide timer' : 'Show timer';
+    const clock = find('clock');
+    clock.hidden = !on;
+    const deadline = on && current && state.turnStarted
+      ? state.turnStarted + state.team.timer.seconds * 1000 : null;
+    if (activeDeadline !== deadline) stopClock();
+    if (!on || (deadline && deadline === activeDeadline)) return;
+    activeDeadline = deadline;
+    function refresh(initial) {
+      const left = deadline ? Math.max(0, deadline - Date.now()) : state.team.timer.seconds * 1000;
+      const seconds = Math.ceil(left / 1000);
+      clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+      if (!deadline) return;
+      if (left) {
+        tick = setTimeout(() => refresh(false), left % 1000 || 1000);
+      } else if (!initial && !document.hidden && Date.now() - deadline < 3000) {
+        find('nudge').hidden = false;
+        dismiss = setTimeout(() => { find('nudge').hidden = true; }, 4000);
+      }
+    }
+    refresh(true);
   }
 
   function remaining() {
@@ -324,6 +388,7 @@
   function render() {
     const available = remaining();
     const current = state.picked.at(-1);
+    renderClock(current);
     find('project-setup').hidden = enabled;
     find('meeting').hidden = !enabled;
     find('enable').disabled = busy;
@@ -336,7 +401,7 @@
     if (reveal && (!state.expanded || reveal.dataset.speaker !== current)) reveal.remove();
     const total = state.names.length;
     find('welcome').hidden = !!total;
-    find('save-team').textContent = !total ? 'Start my standup' : playground ? 'Save names' : 'Save team settings';
+    find('save-team').textContent = !total ? 'Start my standup' : playground ? 'Save changes' : 'Save team settings';
     find('save-cues').disabled = busy;
     find('apply').disabled = busy;
     find('export').disabled = busy;
@@ -369,6 +434,8 @@
     if (!editingTeam) {
       find('names').value = state.names.join('\n');
       find('team-name').value = state.team.name;
+      find('timer-default').checked = state.team.timer.enabled;
+      find('timer-seconds').value = state.team.timer.seconds;
       find('team-links').replaceChildren(...state.team.links.map(linkRow));
     }
     const quickLinks = find('quick-links');
@@ -447,7 +514,7 @@
         selected = '';
         return latest;
       }
-      return { ...latest, picked: [...latest.picked, selected] };
+      return { ...latest, picked: [...latest.picked, selected], turnStarted: timerEnabled(latest) ? Date.now() : null };
     }) && selected && state.picked.at(-1) === selected) revealSpeaker(selected);
   }
 
@@ -470,8 +537,12 @@
     }
   });
   function startRound() {
-    return update(latest => ({ ...latest, picked: [] }));
+    return update(latest => ({ ...latest, picked: [], showTimer: null, turnStarted: null }));
   }
+  find('timer-toggle').addEventListener('click', () => update(latest => {
+    const showTimer = !timerEnabled(latest);
+    return { ...latest, showTimer, turnStarted: showTimer && latest.picked.length ? Date.now() : null };
+  }));
 
   find('draw').addEventListener('click', () => {
     if (remaining().length) pick();
@@ -480,7 +551,10 @@
   find('manual').addEventListener('change', event => {
     if (event.target.value) pick(event.target.value);
   });
-  find('undo').addEventListener('click', () => update(latest => ({ ...latest, picked: latest.picked.slice(0, -1) })));
+  find('undo').addEventListener('click', () => update(latest => ({
+    ...latest, picked: latest.picked.slice(0, -1),
+    turnStarted: timerEnabled(latest) && latest.picked.length > 1 ? Date.now() : null,
+  })));
   find('reset').addEventListener('click', startRound);
   find('edit-cues').addEventListener('click', () => {
     find('cue-list').hidden = true;
@@ -537,9 +611,16 @@
       }
       links.push({ label, url: url.href, newTab: row.querySelector('.link-tab').checked });
     }
-    if (await update(latest => ({
-      ...latest, names, picked: latest.picked.filter(person => names.includes(person)), team: { name, links },
-    }))) {
+    const timer = { enabled: find('timer-default').checked, seconds: find('timer-seconds').valueAsNumber };
+    if (await update(latest => {
+      const picked = latest.picked.filter(person => names.includes(person));
+      const changed = timer.enabled !== latest.team.timer.enabled;
+      const showTimer = changed ? null : latest.showTimer;
+      const restart = changed || timer.seconds !== latest.team.timer.seconds || picked.at(-1) !== latest.picked.at(-1);
+      const turnStarted = !picked.length || !(showTimer ?? timer.enabled) ? null
+        : restart ? Date.now() : latest.turnStarted;
+      return { ...latest, names, picked, team: { name, links, timer }, showTimer, turnStarted };
+    })) {
       editingTeam = false;
       find('links-error').hidden = true;
       find('settings').open = !names.length;
@@ -574,7 +655,15 @@
       if (link.newTab !== undefined && typeof link.newTab !== 'boolean') throw new Error('Invalid link tab setting.');
       return { label: link.label.trim(), url: url.href, newTab: link.newTab ?? externalLink(url.href) };
     });
-    return { team: { name: team.name.trim(), links }, names: names.map(name => name.trim()), cues };
+    const timer = team.timer === undefined ? defaultTimer : team.timer;
+    if (typeof timer?.enabled !== 'boolean' || !Number.isInteger(timer.seconds) ||
+        timer.seconds < 5 || timer.seconds > 3600) {
+      throw new Error('Check the timer setting. Use 5 to 3600 whole seconds.');
+    }
+    return {
+      team: { name: team.name.trim(), links, timer: { enabled: timer.enabled, seconds: timer.seconds } },
+      names: names.map(name => name.trim()), cues,
+    };
   }
 
   let pendingSetup;
@@ -614,6 +703,7 @@
       find('review-text').textContent = [
         team.name || 'Unnamed team',
         `${names.length} speakers · ${team.links.length} links · ${cues.length} cues`,
+        team.timer.enabled ? `Timer: ${team.timer.seconds}s per speaker` : 'Timer off by default',
         names.join(', '),
         ...team.links.map(link => `${link.label} — ${link.url}`),
         ...cues,

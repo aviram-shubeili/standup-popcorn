@@ -1,4 +1,5 @@
 """Smoke test the packaged extension using intercepted sample Azure DevOps pages."""
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
@@ -30,6 +31,9 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         page.locator('#names').fill('Alex\nJamie')
         page.locator('#save-team').click()
         expect(page.locator('#names')).to_be_hidden()
+        expect(page.locator('#clock')).to_be_hidden()
+        page.locator('#timer-toggle').click()
+        expect(page.locator('#clock')).to_have_text('1:30')
         page.locator('#manual').select_option('Jamie')
         expect(page.locator('.reveal-name')).to_have_text('Jamie')
         expect(page.locator('.kernel')).to_have_count(22)
@@ -38,6 +42,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         expect(page.locator('#count')).to_have_text('2 of 2 left to draw')
         page.locator('#manual').select_option('Alex')
         page.locator('#reset').click()
+        expect(page.locator('#clock')).to_be_hidden()
         expect(page.locator('#count')).to_have_text('2 of 2 left to draw')
         page.locator('#draw').click()
         expect(page.locator('.reveal-name')).to_have_text(page.locator('#speaker').inner_text())
@@ -87,10 +92,15 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         expect(page.locator('#draw')).to_have_text('Start new round')
         page.locator('#settings summary').click()
         page.locator('.link-tab').last.uncheck()
+        page.locator('#timer-default').check()
+        page.locator('#timer-seconds').fill('5')
         page.locator('#save-team').click()
         expect(links.last).not_to_have_attribute('target', '_blank')
         setup = export_setup()
         assert setup.suggested_filename == 'Orbit.json'
+        config = json.loads(setup.path().read_bytes())
+        assert config['team']['timer'] == {'enabled': True, 'seconds': 5}
+        assert 'turnStarted' not in config
         page.locator('#file').set_input_files({
             'name': setup.suggested_filename, 'mimeType': 'application/json',
             'buffer': setup.path().read_bytes()})
@@ -98,6 +108,27 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         expect(page.locator('#review')).to_be_hidden()
         expect(links.first).to_have_attribute('target', '_blank')
         expect(links.last).not_to_have_attribute('target', '_blank')
+
+        expect(page.locator('#clock')).to_have_text('0:05')
+        page.locator('#manual').select_option('Jamie')
+        expect(page.locator('#nudge')).to_be_visible(timeout=8000)
+        expect(page.locator('#speaker')).to_have_text('Jamie')
+        expect(page.locator('#clock')).to_have_text('0:00')
+        page.locator('#draw').click()
+        expect(page.locator('#nudge')).to_be_hidden()
+        expect(page.locator('#clock')).to_have_text('0:05')
+        page.locator('#timer-toggle').click()
+        expect(page.locator('#clock')).to_be_hidden()
+        page.locator('#draw').click()
+        expect(page.locator('#clock')).to_be_visible()
+        del config['team']['timer']
+        page.locator('#transfer summary').click()
+        page.locator('#file').set_input_files({
+            'name': 'legacy.json', 'mimeType': 'application/json',
+            'buffer': json.dumps(config).encode()})
+        page.locator('#apply').click()
+        expect(page.locator('#clock')).to_be_hidden()
+        expect(page.locator('#timer-seconds')).to_have_value('90')
 
         worker.evaluate("() => { self.fetch = async () => new Response(null, {status: 503}) }")
         page.locator('#check-now').click()
