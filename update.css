@@ -1,0 +1,39 @@
+* { box-sizing:border-box }
+body { margin:0; background:#064d50; color:#fff6df; font:16px/1.5 "Segoe UI",system-ui,sans-serif }
+body::before { content:""; display:block; height:25px; background:repeating-linear-gradient(90deg,#ed5046 0 36px,#fff2d0 36px 72px); mask:radial-gradient(ellipse at 50% 0,black 70%,transparent 73%) 0 0/36px 100% }
+main { max-width:1090px; margin:auto; padding:20px 24px }
+header,.ticket,.art,.card { display:flex; align-items:center; gap:12px }
+header { font:bold 22px Georgia; color:#ffcf65 }
+header span { margin-left:auto; font:700 14px system-ui; color:#fff6df }
+h1 { margin:20px 0 6px; font:bold clamp(38px,5vw,68px)/1 Georgia; letter-spacing:-.05em; text-shadow:0 4px #ad382a }
+em { color:#ffca56 }
+#intro { font-size:18px; margin:12px 0 22px }
+.ticket { padding:14px 20px; background:#ffdb83; border-radius:14px; color:#242037; justify-content:space-between; flex-wrap:wrap; overflow-wrap:anywhere }
+small { display:block }
+a { color:inherit }
+#download,button { background:#c33532; color:white; padding:9px 16px; border:2px solid #242037; border-radius:10px; box-shadow:0 3px #242037; font:bold 15px system-ui; text-decoration:none; cursor:pointer }
+button { background:#064d50; font-size:14px; margin:0 0 6px }
+#download:hover,button:hover { filter:brightness(1.12) }
+ol { padding:0; list-style:none; display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin:22px 0; counter-reset:step }
+li { background:#fff6df; color:#242037; border-radius:18px; padding:18px; box-shadow:0 5px #242037; counter-increment:step }
+h2 { font:bold 24px Georgia; color:#064d50; letter-spacing:-.03em; margin:18px 0 8px }
+h2::before { content:counter(step); display:inline-block; text-align:center; font:800 16px/29px system-ui; width:29px; border-radius:50%; background:#c33532; color:white; margin-right:8px; vertical-align:3px }
+li p { margin:10px 0; font-size:15px }
+.tip { padding-top:10px; border-top:1px dashed #cbbca4; font-size:14px; color:#525147 }
+code { font-size: .94em; overflow-wrap:anywhere }
+.art { height:106px; justify-content:center; border-radius:12px; background:repeating-conic-gradient(#ffe5a2 0deg 12deg,#fff0c6 12deg 24deg); font-weight:800 }
+.art>span,.card b { font-size:26px; color:#c33532 }
+.zip,.folder,.card,.browser { background:#fffdfa; border:2px solid #242037; border-radius:8px; box-shadow:0 3px #242037; font-size:13px }
+.zip { padding:25px 11px 6px; transform:rotate(-8deg); background:linear-gradient(#c33532 0 0) center top/7px 20px no-repeat,#fffdfa }
+.folder { background:#ffbf39; padding:16px 14px 10px; position:relative; transform:rotate(5deg) }
+.folder::before { content:""; position:absolute; top:-9px; left:3px; width:34px; height:6px; border:2px solid; border-bottom:0; border-radius:6px 6px 0 0; background:#ffbf39 }
+.card { padding:10px; gap:8px }
+.card b { background:#ffdf8a; border-radius:50%; width:34px; line-height:34px; text-align:center }
+.browser { padding:0 10px 7px; color:#c33532; font-size:20px }
+.browser span { color:#064d50; font-size:13px; vertical-align:2px }
+.browser i { display:inline-block; width:40px; height:31px; background:#ffd778; border-top:6px solid #c33532; margin:0 3px; border-radius:4px }
+.browser i+i { border-color:#064d50; background:#c8e5d8 }
+details { padding:9px 0; border-bottom:1px solid #ffffff36 }
+summary { font-weight:650; cursor:pointer }
+footer { color:#ffdb83; margin:18px 0 }
+@media(max-width:900px) { ol { grid-template-columns:1fr } main { max-width:580px; padding:16px } header { font-size:17px } }

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Update Standup Popcorn</title>
+  <link rel="icon" href="icons/popcorn-32.png">
+  <link rel="stylesheet" href="update.css">
+  <script src="update.js" defer></script>
+</head>
+<body>
+<main>
+  <header><img src="icons/popcorn-64.png" width="44" height="44" alt=""> Standup Popcorn <span id="version">Update guide</span></header>
+  <h1>Fresh batch <em>coming up!</em></h1>
+  <p id="intro">Download the ZIP, then follow these three steps to update your existing installation.</p>
+  <div class="ticket">
+    <div><b id="filename">Standup-Popcorn.zip</b><small id="hint">Keep your existing Popcorn folder.</small></div>
+    <a id="download" href="https://github.com/aviram-shubeili/standup-popcorn/releases/latest/download/Standup-Popcorn.zip" referrerpolicy="no-referrer">Download ZIP ↓</a>
+  </div>
+  <ol>
+    <li>
+      <div class="art" aria-hidden="true"><div class="zip">ZIP</div><span>→</span><div class="folder">Popcorn</div></div>
+      <h2>Replace the files</h2>
+      <p>In Downloads, right-click the ZIP and choose <strong>Extract All</strong>. Open the extracted folder. Copy everything inside it into the <strong>original Popcorn folder</strong> and choose <strong>Replace</strong>.</p>
+      <p class="tip">Keep <code>manifest.json</code> directly inside the original folder.</p>
+    </li>
+    <li>
+      <div class="art" aria-hidden="true"><div class="card"><img src="icons/popcorn-48.png" width="34" height="34" alt="">Standup Popcorn <b>↻</b></div></div>
+      <h2>Reload Popcorn</h2>
+      <p>Open <code id="address">chrome://extensions</code><span id="edge"> or <code>edge://extensions</code></span>. Find Standup Popcorn and click <strong>↻ Reload</strong> on its card.</p>
+      <button id="open" hidden>Open extensions ↗</button>
+      <p class="tip">Keep the existing extension installed to preserve your team setup.</p>
+    </li>
+    <li>
+      <div class="art" aria-hidden="true"><div class="browser"><div>↻ <span>dev.azure.com</span></div><i></i><i></i><i></i></div></div>
+      <h2>Refresh your board</h2>
+      <p>Return to Azure DevOps and refresh the page. Open <strong>Popcorn</strong> and check that your team is there.</p>
+      <p class="tip">The update notice should be gone. Time to pop a name!</p>
+    </li>
+  </ol>
+  <details><summary>Where’s my original folder?</summary><p>On the extensions page, enable Developer mode and open Standup Popcorn’s <strong>Details</strong>. Look for the folder path under <strong>Loaded from</strong>. If you’re unsure, export a backup first from <strong>Share team setup → Export JSON</strong>.</p></details>
+  <details><summary>Installed with Git?</summary><p>Skip the ZIP and run <code>git pull --ff-only</code> in your clone. Then follow steps 2 and 3.</p></details>
+  <footer><a id="release" href="https://github.com/aviram-shubeili/standup-popcorn/releases/latest" target="_blank" rel="noopener noreferrer">Release notes &amp; downloads ↗</a></footer>
+</main>
+</body>
+</html>

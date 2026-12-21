@@ -131,6 +131,9 @@
     #cue-list p { overflow-wrap: anywhere; }
     #welcome { text-align: center; margin: 0 0 12px; }
     #transfer p { font-size: 13px; overflow-wrap: anywhere; }
+    #update-note { border: 1px dashed #ad7127; border-radius: 12px; background: #ffe6a5; padding: 10px; text-align: center; }
+    #update-link { display: block; font-weight: 750; color: var(--teal); }
+    #update-note small { display: block; margin-top: 3px; }
     #review { padding: 10px; background: #f7e9cb; border-radius: 10px; margin-bottom: 8px; }
     #review-text { white-space: pre-line; max-height: 170px; overflow: auto; }
     .error { color: #941919; }
@@ -228,7 +231,10 @@
             </div>
             <p id="transfer-status" role="status"></p>
           </details>
-          <p id="update-note" hidden><a id="update-link" target="_blank" rel="noopener noreferrer"></a></p>
+          <div id="update-note" hidden>
+            <a id="update-link" href="https://github.com/aviram-shubeili/standup-popcorn/releases/latest" target="_blank" rel="noopener noreferrer"></a>
+            <small>Downloads the ZIP and opens the update guide.</small>
+          </div>
           </div>
           <p class="error" id="error" role="alert" hidden></p>
         </div>
@@ -657,14 +663,25 @@
   }
   chrome.storage.onChanged.addListener(onStorageChange);
   lifetime.signal.addEventListener('abort', () => chrome.storage.onChanged.removeListener(onStorageChange));
+  find('update-link').addEventListener('click', async function openGuide(event) {
+    if (!event.isTrusted || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    try {
+      if (await chrome.runtime.sendMessage('open-update')) return;
+    } catch {
+      // The extension may have been reloaded since this board opened.
+    }
+    find('update-link').removeEventListener('click', openGuide);
+    find('update-note').querySelector('small').textContent = 'Open the release page to download the ZIP.';
+    find('update-link').textContent = 'View latest release ↗';
+  });
   find('launch').addEventListener('click', async () => {
     try {
       const version = await chrome.runtime.sendMessage('check-update');
+      find('update-note').hidden = !version;
       if (!version) return;
       const link = find('update-link');
-      link.href = 'https://github.com/aviram-shubeili/standup-popcorn/releases/latest';
-      link.textContent = 'Fresh batch available! See version ' + version;
-      find('update-note').hidden = false;
+      link.textContent = '↓ Download Popcorn v' + version;
     } catch {
       // An offline update check should never interrupt the draw.
     }

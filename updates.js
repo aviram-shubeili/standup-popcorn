@@ -23,6 +23,14 @@ async function checkRelease() {
 
 let pending;
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message === 'open-update') {
+    checkRelease().then(async version => {
+      if (!version) return false;
+      await chrome.tabs.create({ url: chrome.runtime.getURL('update.html#v' + version) });
+      return true;
+    }).then(respond, () => respond(false));
+    return true;
+  }
   if (message !== 'check-update') return;
   pending ??= checkRelease().catch(() => null).finally(() => { pending = null; });
   pending.then(respond);

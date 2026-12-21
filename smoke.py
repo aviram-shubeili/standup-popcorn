@@ -19,6 +19,8 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         page = browser.pages[0]
         page.set_default_timeout(5000)
         page.goto('https://dev.azure.com/example/One/_boards')
+        worker = browser.service_workers[0] if browser.service_workers else browser.wait_for_event('serviceworker')
+        worker.evaluate("chrome.storage.local.set({releaseCheck: {tag: 'v0.0.0', at: Date.now()}})")
         page.locator('#launch').click()
         expect(page.locator('#project-name')).to_have_text('example/One')
         page.locator('#enable').click()
@@ -93,5 +95,31 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         expect(page.locator('#review')).to_be_hidden()
         expect(links.first).to_have_attribute('target', '_blank')
         expect(links.last).not_to_have_attribute('target', '_blank')
+
+        worker.evaluate("chrome.storage.local.set({releaseCheck: {tag: 'v99.0.0', at: Date.now()}})")
+        page.locator('#close').click()
+        page.locator('#launch').click()
+        asset = 'Standup-Popcorn-v99.0.0.zip'
+        requests = []
+        def serve_zip(route):
+            requests.append(route.request.url)
+            route.fulfill(path='Standup-Popcorn.zip', content_type='application/zip',
+                          headers={'Content-Disposition': f'attachment; filename="{asset}"'})
+        browser.route('https://github.com/**/download/**', serve_zip)
+        downloads = []
+        browser.on('page', lambda tab: tab.on('download', lambda file: downloads.append(file)))
+        with browser.expect_page() as opened:
+            page.locator('#update-link').click()
+        guide = opened.value
+        expect(guide.locator('#filename')).to_have_text(asset)
+        expect(guide.locator('#download')).to_have_text('Download again ↓')
+        guide.wait_for_load_state('networkidle')
+        assert len(downloads) == 1 and downloads[0].suggested_filename == asset
+        assert requests == ['https://github.com/aviram-shubeili/standup-popcorn/releases/download/v99.0.0/' + asset]
+        guide.reload(wait_until='networkidle')
+        assert len(requests) == 1
+        with guide.expect_download(timeout=5000) as retry:
+            guide.locator('#download').click()
+        assert retry.value.suggested_filename == asset
     finally:
         browser.close()

@@ -13,6 +13,7 @@ jobs:
         run: |
           node --check popcorn.js
           node --check updates.js
+          node --check update.js
           python3 build.py
           python3 -m zipfile -t Standup-Popcorn.zip
       - name: Test the release ZIP in Chromium
@@ -24,4 +25,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" Standup-Popcorn.zip --verify-tag --generate-notes --title "Standup Popcorn $GITHUB_REF_NAME"
+          versioned="Standup-Popcorn-${GITHUB_REF_NAME}.zip"
+          cp Standup-Popcorn.zip "$versioned"
+          gh release create "$GITHUB_REF_NAME" "$versioned" Standup-Popcorn.zip --verify-tag --generate-notes --title "Standup Popcorn $GITHUB_REF_NAME"

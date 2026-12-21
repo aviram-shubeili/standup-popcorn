@@ -24,6 +24,7 @@ with ZipFile(root / 'Standup-Popcorn.zip', 'w', ZIP_DEFLATED) as archive:
         png = (root / name).read_bytes()
         if not png.startswith(b'\x89PNG\r\n\x1a\n') or struct.unpack('>II', png[16:24]) != (int(size), int(size)):
             raise ValueError(f'Expected a {size}x{size} PNG: {name}')
-    for name in ('manifest.json', 'popcorn.js', 'updates.js', *manifest['icons'].values()):
+    for name in ('manifest.json', 'popcorn.js', 'updates.js', 'update.html', 'update.css', 'update.js',
+                 *manifest['icons'].values()):
         archive.write(root / name, name)
     archive.writestr('README.md', '# Standup Popcorn\n\n' + guide + '\n')
