@@ -5,14 +5,14 @@
   <link rel="icon" type="image/png" href="icons/popcorn-32.png">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Standup Popcorn · Who’s up next?</title>
-  <meta name="description" content="Try a random speaker draw for Azure DevOps standups. Download the Chrome and Edge extension and share your team's setup.">
+  <meta name="description" content="Run an Azure DevOps standup with a random speaker draw, a timer and a live roster. Try the playground or download Popcorn for Chrome and Edge.">
   <link rel="stylesheet" href="site.css">
   <script src="popcorn.js" data-playground defer></script>
 </head>
 <body>
   <header>
     <a href="#" class="brand">✦ Standup Popcorn</a>
-    <nav><a href="#setup">Setup guide</a><a href="https://github.com/aviram-shubeili/standup-popcorn">GitHub ↗</a></nav>
+    <nav><a href="#demo-video">Run a round</a><a href="#setup">Setup guide</a><a href="https://github.com/aviram-shubeili/standup-popcorn">GitHub ↗</a></nav>
   </header>
   <main>
     <section class="hero">
@@ -30,28 +30,53 @@
       <div class="play">
         <h2>Try it here</h2>
         <div id="demo"></div>
-        <p>Try Show timer or add your own names. They stay in this tab.</p>
+        <p>Pick a name, then open <b>Round details</b>. Try the <b>Setup guide</b> under ⚙ Team settings. Refresh to reset the demo.</p>
       </div>
     </section>
-    <section class="guide" id="setup">
-      <div class="guide-inner">
+    <section class="guide" aria-label="Popcorn walkthroughs">
+      <div class="guide-inner round" id="demo-video">
         <div>
-          <div class="kicker">First time here?</div>
-          <h2>Set up Popcorn</h2>
+          <div class="kicker">New in v0.16.0</div>
+          <h2>Jamie’s here after all.</h2>
+          <p>You skipped Jamie, and now they’ve joined while Jordan is speaking. Bring Jamie back without interrupting Jordan’s turn.</p>
           <ol>
-            <li>Extract the downloaded ZIP into a folder you’ll keep.</li>
+            <li>Open <b>Round details</b> to see who’s speaking, waiting, coming back later or done.</li>
+            <li>Choose <b>Add back</b> beside Jamie. Jordan’s timer keeps running.</li>
+            <li>After the last update, click <b>Finish round</b> to stop the timer. Review the list before starting a new session.</li>
+          </ol>
+          <a href="#demo" class="try">Try it in the playground ↑</a>
+        </div>
+        <video controls playsinline preload="metadata" width="352" height="480" poster="media/round-details.png"
+          aria-label="Silent demo of adding Jamie back and finishing a round" src="media/round-tour.mp4"></video>
+      </div>
+      <div class="guide-inner" id="setup">
+        <div>
+          <div class="kicker">Chrome &amp; Edge</div>
+          <h2>Install Popcorn</h2>
+          <ol>
+            <li><a class="try" href="https://github.com/aviram-shubeili/standup-popcorn/releases/latest/download/Standup-Popcorn.zip">Download the ZIP</a> and extract it into a folder you’ll keep.</li>
             <li>Open <code>chrome://extensions</code> or <code>edge://extensions</code>. Turn on <b>Developer mode</b>.</li>
             <li>Click <b>Load unpacked</b> and select the folder containing <code>manifest.json</code>.</li>
-            <li>Refresh your Azure DevOps board. Open <b>Popcorn</b> in the bottom right and click <b>Use this project</b>.</li>
-            <li>Import a teammate’s JSON file, copy a setup prompt for your agent, or take the five-step setup tour.</li>
+            <li>Refresh your Azure DevOps board. Open <b>Popcorn</b> in the bottom right, check the project name and choose <b>Use this project</b>.</li>
           </ol>
+          <aside>
+            <h3>Already installed?</h3>
+            <p>Extract the latest ZIP and copy its contents into your original Popcorn folder. Click <b>Reload</b> on the extension card, then refresh Azure DevOps.</p>
+            <a class="try" href="update.html">See the illustrated update guide →</a>
+          </aside>
         </div>
-        <video controls playsinline preload="metadata" aria-label="Narrated setup guide with captions" src="media/setup.mp4#t=1"></video>
-      </div>
-      <div class="guide-inner" id="demo-video">
-        <div><div class="kicker">See it in action</div><h2>Who’s up next?</h2>
-        <p>Pick a speaker, switch boards mid-turn, and hand the next meeting to a teammate. Watch a round with Team Orbit.</p></div>
-        <video controls playsinline preload="metadata" aria-label="Narrated standup demo with captions" src="media/demo.mp4#t=11"></video>
+        <div>
+          <div class="kicker">Team settings</div>
+          <h2>Three ways to start</h2>
+          <video controls playsinline preload="metadata" width="940" height="700" poster="media/setup-guide.png"
+            aria-label="Silent walkthrough of the setup guide, agent prompt and five-step tour" src="media/setup-tour.mp4"></video>
+          <ul>
+            <li><b>Import team settings.</b> Choose a teammate’s JSON file and review it before applying. Replacing a setup starts a fresh round.</li>
+            <li><b>Set up with an agent.</b> Copy the prompt into a trusted assistant, answer its questions and import the JSON file it creates.</li>
+            <li><b>Take the setup tour.</b> Add speakers, then choose links, actions, timing and cues. Only names are required. Save at the end.</li>
+          </ul>
+          Revisit any path under <b>Team settings → Setup guide</b>.
+        </div>
       </div>
     </section>
   </main>

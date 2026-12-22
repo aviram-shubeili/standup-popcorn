@@ -20,7 +20,7 @@
   const defaultTimer = { enabled: false, seconds: 90 };
   const defaultTeam = { name: '', links: [], timer: defaultTimer, trackTime: false, assignees: [] };
   const defaultState = { names: [], picked: [], expanded: false, team: defaultTeam };
-  const demoState = { ...defaultState, expanded: true, names: ['Alex', 'Jamie', 'Sam', 'Morgan'] };
+  const demoState = { ...defaultState, expanded: true, panelPinned: true, names: ['Alex', 'Jamie', 'Sam', 'Morgan'] };
   const host = document.createElement('standup-popcorn');
   lifetime.signal.addEventListener('abort', () => host.remove());
   // Local calendar dates. The end date is exclusive.
@@ -862,7 +862,7 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
   ];
   let tourStep = -1;
   find('settings-project').textContent = project;
-  find('setup-nav').hidden = playground;
+  if (playground) find('settings-setup').querySelector('p').textContent = 'Try the guide with sample data. Refresh the page to reset the playground.';
 
   function showSettingsSection(section, mode = '') {
     tourStep = mode === 'tour' ? tour.findIndex(([id]) => id === section) : -1;
