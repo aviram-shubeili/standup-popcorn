@@ -206,9 +206,18 @@
     .settings-content { padding: 18px 22px; overflow: auto; min-height: min(400px, 51vh); }
     .settings-content h3 { margin: 0 0 10px; font: bold 24px Georgia, serif; color: var(--teal); }
     .settings-content p { margin: 0 0 12px; }
-    #first-setup { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 8px; background: #f2e5c7; padding: 10px; border-radius: 10px; margin-bottom: 12px; }
-    #first-setup button { background: var(--teal); color: var(--paper); border-radius: 7px; padding: 6px 9px; }
+    #settings-setup button { display: block; width: 100%; margin: 12px 0; padding: 15px 18px; text-align: left;
+      border-radius: 12px; border: 1px solid #cbbb98; background: #fffdf6; font-size: 17px; color: var(--teal); }
+    #settings-setup button::before { content: "→"; float: right; }
+    #settings-setup button:hover { border-color: var(--teal); background: #fff1be; filter: none; }
+    #settings-setup small { display: block; color: var(--ink); font-size: 14px; font-weight: 400; margin-top: 4px; }
+    #guide, #agent { background: #f2e5c7; padding: 12px; border-radius: 10px; margin-bottom: 14px; }
+    #guide strong { color: var(--teal); }
+    #guide p { margin: 4px 0 0; }
+    #settings-project { overflow-wrap: anywhere; }
+    #settings-transfer p { overflow-wrap: anywhere; }
+    .settings-footer { flex-wrap: wrap; }
+    #back { margin-right: auto; }
     .settings-footer { display: flex; align-items: center; justify-content: end; gap: 12px;
       padding: 10px 20px; border-top: 1px dashed #cbbca4; }
     .settings-footer .save { margin: 0; }
@@ -362,7 +371,7 @@
             <button id="resume">Resume</button>
           </div>
           <div id="meeting" hidden>
-            <p id="welcome" hidden>Enter your teammates below. Popcorn picks each person once per round.</p>
+            <p id="welcome" hidden>Open Team settings to add speakers or import a setup.</p>
             <div class="draw-row">
               <button class="primary" id="draw">Pop a name</button>
               <select id="manual" aria-label="Call on someone"></select>
@@ -405,6 +414,7 @@
       </header>
       <div class="settings-layout">
         <nav id="settings-nav" aria-label="Settings sections">
+          <button type="button" data-section="setup" id="setup-nav">Setup guide</button>
           <button type="button" data-section="members">Team members</button>
           <button type="button" data-section="links">Quick links</button>
           <button type="button" data-section="after-pop">After a pop</button>
@@ -414,10 +424,17 @@
           <button type="button" data-section="about">About &amp; updates</button>
         </nav>
         <div class="settings-content">
+          <section id="settings-setup" class="settings-section" hidden>
+            <h3>How would you like to set up Popcorn?</h3>
+            <p>Settings for <strong id="settings-project"></strong> stay in this browser.</p>
+            <button id="first-import">Import team settings<small>Choose a teammate’s JSON file and review it before applying.</small></button>
+            <button id="from-agent">Set up with an agent<small>Copy a prompt to create a team file with your assistant.</small></button>
+            <button id="tour">Take the setup tour<small>Start with speakers, then choose links, actions, timing and cues.</small></button>
+          </section>
+          <div id="guide" role="status" hidden><strong id="step"></strong><p id="hint"></p></div>
           <form id="team-form" novalidate>
             <section id="settings-members" class="settings-section">
               <h3>Team members</h3>
-              <div id="first-setup" hidden><span>Add your team below or use a setup file.</span><button id="first-import" type="button">Import team setup</button></div>
               <label for="team-name">Team name</label>
               <input id="team-name" maxlength="80" placeholder="Optional">
               <p>Use the name you want to announce. Add the Azure DevOps email to open that person’s assigned work.</p>
@@ -493,8 +510,15 @@
             </footer>
           </section>
           <section id="settings-transfer" class="settings-section" hidden>
-            <h3>Import &amp; export</h3>
-            <p>The exported file includes saved names, Azure DevOps emails, links, and preferences. Review it before sharing.</p>
+            <div id="agent" hidden>
+              <h3>Set up with an agent</h3>
+              <p>Copy this prompt into an assistant you trust with team data. It contains only examples. Answer its questions, then choose the JSON file it creates below.</p>
+              <button id="copy" class="save">Copy prompt</button>
+              <span role="status" id="copy-status"></span>
+              <details><summary>Read the prompt</summary><textarea aria-label="Setup prompt" id="prompt" readonly rows="6"></textarea></details>
+            </div>
+            <h3 id="transfer-title">Import &amp; export</h3>
+            <p id="export-info">The exported file includes saved names, Azure DevOps emails, links, and preferences. Review it before sharing.</p>
             <div class="tools">
               <button id="export">Export JSON</button>
               <button id="import">Import JSON</button>
@@ -502,9 +526,9 @@
             </div>
             <div id="review" hidden>
               <p id="review-text"></p>
-              <p>Replace this browser’s setup and start a fresh round? Unsaved edits will be lost.</p>
+              <p id="replace-warning">Replace this browser’s setup and start a fresh round? Unsaved edits will be lost.</p>
               <button id="apply" class="save">Replace setup</button>
-              <button id="cancel-import">Cancel</button>
+              <button id="cancel-import">Discard file</button>
             </div>
             <p id="transfer-status" role="status"></p>
           </section>
@@ -512,6 +536,7 @@
       </div>
       <footer class="settings-footer">
         <p class="error" id="settings-error" role="alert" hidden></p>
+        <button id="back" hidden>← Back</button>
         <button id="cancel-settings" type="button">Cancel</button>
         <button class="save" id="save-team" type="submit" form="team-form">Save team settings</button>
       </footer>
@@ -799,18 +824,61 @@
     return [...find('members').children];
   }
 
-  function showSettingsSection(section) {
+  find('prompt').value = `Help me set up Standup Popcorn for Azure DevOps. Ask one question at a time. Ask for the speaker list, an optional team name, optional labeled board or dashboard links (preserve filters), and whether to keep or customize the default update cues. Never invent people or URLs. Don't request credentials or include tokens. Offer optional Azure DevOps emails and a speaker timer. Use assignees as [speaker name, email] pairs only for supplied addresses. Keep timer seconds between 5 and 3600 (integer). Leave stats off and afterPop null. Confirm the summary with me.
+Create standup-popcorn.json as valid UTF-8 JSON using this exact structure, replacing the examples:
+${JSON.stringify({ format: 'standup-popcorn', version: 1, team: { name: 'Example', links: [{ label: 'Board', url: 'https://dev.azure.com/example/project/_boards' }], timer: defaultTimer, trackTime: false, assignees: [], afterPop: null }, names: ['Alex','Sam'], cues: defaultCues }, null, 2)}
+Use an empty string for no team name (maximum 80 characters), [] for no links or no cues. Use nonblank single-line strings, unique speaker names ignoring case (at least one, 4000 characters total including line breaks), and HTTPS URLs without login details. If possible save in Downloads without overwriting an existing file, otherwise offer a download or give me the JSON to save. Tell me where it is and ask me to return to Popcorn, choose the file, review and apply it. No refresh needed.`;
+  find('copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(find('prompt').value);
+      find('copy-status').textContent = 'Copied. Paste the prompt into your agent.';
+    } catch {
+      find('prompt').parentElement.open = true;
+      find('prompt').select();
+      find('copy-status').textContent = 'Copy the selected prompt with Ctrl+C or ⌘C.';
+    }
+  };
+
+  const tour = [
+    ['members', 'Add at least one speaker. You can save at the end or cancel to discard edits.'],
+    ['links', 'Optional · Add a shortcut to your board or dashboard. “Use this page” keeps your filters.'],
+    ['after-pop', 'Optional · Stay here or automatically open a link when a speaker is picked.'],
+    ['timing', 'Optional · Set a time limit or keep speaking stats locally.'],
+    ['prompts', 'Keep or edit the questions shown under Update cues. Save to finish.'],
+  ];
+  let tourStep = -1;
+  find('settings-project').textContent = project;
+  find('setup-nav').hidden = playground;
+
+  function showSettingsSection(section, mode = '') {
+    tourStep = mode === 'tour' ? tour.findIndex(([id]) => id === section) : -1;
+    find('guide').hidden = tourStep < 0;
+    find('back').hidden = !mode;
+    find('agent').hidden = mode !== 'agent';
+    const importing = mode === 'agent' || mode === 'file';
+    find('transfer-title').textContent = importing ? 'Import team settings' : 'Import & export';
+    find('export-info').hidden = importing;
+    find('export').hidden = importing;
+    find('import').textContent = importing ? 'Choose JSON file' : 'Import JSON';
+    if (section !== 'transfer') clearImport();
+    if (tourStep >= 0) {
+      find('step').textContent = `Step ${tourStep + 1} of ${tour.length}`;
+      find('hint').textContent = tour[tourStep][1];
+    }
+    find('save-team').textContent = tour[tourStep + 1] && tourStep >= 0 ? 'Next →'
+      : !state.names.length ? 'Start my standup' : playground ? 'Save changes' : 'Save team settings';
+    find('settings-setup').parentElement.scrollTop = 0;
     for (const button of find('settings-nav').querySelectorAll('button')) {
       const active = button.dataset.section === section;
       button.setAttribute('aria-current', String(active));
       find('settings-' + button.dataset.section).hidden = !active;
     }
     if (section === 'after-pop') populatePopLinks(find('pop-link').value);
-    find('save-team').hidden = section === 'transfer' || section === 'about';
+    find('save-team').hidden = section === 'setup' || section === 'transfer' || section === 'about';
     find(section === 'about' ? 'settings-updates' : 'panel-updates').append(find('update-note'));
   }
 
-  function openSettings(section = 'members') {
+  function openSettings(section = !playground && !state.names.length ? 'setup' : 'members') {
     showSettingsSection(section);
     const dialog = find('settings');
     if (!dialog.open) {
@@ -820,7 +888,7 @@
   }
 
   function settingError(section, id, message, field) {
-    showSettingsSection(section);
+    showSettingsSection(section, tourStep >= 0 ? 'tour' : '');
     const error = find(id);
     error.textContent = message;
     error.hidden = false;
@@ -874,8 +942,6 @@
     if (reveal && (choosing || !state.expanded || reveal.dataset.speaker !== current)) reveal.remove();
     const total = state.names.length;
     find('welcome').hidden = !!total;
-    find('first-setup').hidden = !!total || playground;
-    find('save-team').textContent = !total ? 'Start my standup' : playground ? 'Save changes' : 'Save team settings';
     find('apply').disabled = busy;
     find('export').disabled = busy;
     find('cue-list').replaceChildren(...(state.cues ?? defaultCues).map(cue => {
@@ -1135,9 +1201,29 @@
   });
   find('open-settings').addEventListener('click', () => openSettings());
   find('first-import').addEventListener('click', () => {
-    showSettingsSection('transfer');
+    showSettingsSection('transfer', 'file');
     find('file').click();
   });
+  find('from-agent').onclick = () => {
+    find('copy-status').textContent = '';
+    showSettingsSection('transfer', 'agent');
+    find('copy').focus();
+  };
+  function goToStep(index) {
+    if (index < 0) {
+      clearImport();
+      showSettingsSection('setup');
+      find('tour').focus();
+      return;
+    }
+    const section = tour[index][0];
+    showSettingsSection(section, 'tour');
+    const heading = find('settings-' + section).querySelector('h3');
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
+  find('tour').onclick = () => goToStep(0);
+  find('back').onclick = () => goToStep(tourStep - 1);
   function showResources(open) {
     find('resources').hidden = !open;
     if (!open || !state.team.links.length) find('cues').open = open;
@@ -1157,6 +1243,7 @@
     find(id).addEventListener('click', () => find('settings').close());
   }
   find('settings').addEventListener('close', () => {
+    tourStep = -1;
     find('panel-updates').append(find('update-note'));
     editingTeam = false;
     find('names').value = '';
@@ -1217,6 +1304,7 @@
   });
   find('team-form').addEventListener('submit', async event => {
     event.preventDefault();
+    if (tourStep === 0 && find('names').value.trim()) find('add-names').click();
     const names = [];
     const seen = new Set();
     const assignees = [];
@@ -1241,7 +1329,7 @@
       }
       assignees.push([name, assignee]);
     }
-    if (!names.length && !state.names.length) {
+    if (!names.length && (tourStep >= 0 || !state.names.length)) {
       settingError('members', 'members-error', 'Add at least one speaker before saving.', find('add-member'));
       return;
     }
@@ -1249,6 +1337,7 @@
       settingError('members', 'members-error', 'The team names or assignee values are too long.', find('add-member'));
       return;
     }
+    if (tourStep === 0) return goToStep(1);
     const name = find('team-name').value.trim();
     const links = [];
     for (const row of find('team-links').children) {
@@ -1268,6 +1357,7 @@
       }
       links.push({ id: row.dataset.id, label, url: url.href, newTab: row.querySelector('.link-tab').checked, forSpeaker });
     }
+    if (tourStep === 1) return goToStep(2);
     const action = find('pop-action').value;
     const linkId = find('pop-link').value;
     const afterPop = action === 'none' ? null : {
@@ -1280,12 +1370,14 @@
         : 'Choose a link or enter an HTTPS URL without login details.', find(linkId ? 'pop-link' : 'pop-url'));
       return;
     }
+    if (tourStep === 2) return goToStep(3);
     const trackTime = find('track-time').checked;
     const timer = { enabled: find('timer-default').checked, seconds: find('timer-seconds').valueAsNumber };
     if (!Number.isInteger(timer.seconds) || timer.seconds < 5 || timer.seconds > 3600) {
       settingError('timing', 'timer-error', 'Enter a whole number from 5 to 3600.', find('timer-seconds'));
       return;
     }
+    if (tourStep === 3) return goToStep(4);
     const cues = find('cue-text').value.split('\n').map(line => line.trim()).filter(Boolean);
     if (await update(latest => {
       const picked = latest.picked.filter(person => names.includes(person));
@@ -1416,9 +1508,14 @@
         `${names.length} speakers · ${team.links.length} links · ${cues.length} cues`,
         team.timer.enabled ? `Timer: ${team.timer.seconds}s per speaker` : 'Timer off by default',
         names.join(', '),
+        ...team.assignees.map(([name, email]) => name + ' — ' + email),
+        team.trackTime ? 'Speaking stats on' : 'Speaking stats off',
         ...team.links.map(link => `${link.label} — ${link.url}`),
         ...cues,
       ].join('\n');
+      const replacing = !!(state.names.length || state.team.name || state.team.links.length || state.cues || editingTeam);
+      find('replace-warning').hidden = !replacing;
+      find('apply').textContent = replacing ? 'Replace setup' : 'Apply setup';
       find('review').hidden = false;
       find('cancel-import').focus();
     } catch (error) {

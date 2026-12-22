@@ -40,9 +40,11 @@ The demo and screenshots use fictional team and work item data.
 
 ### Run your first standup
 
-**Have a team file?** Open **Team settings → Import & export → Import JSON**, choose the file, review the setup, and click **Replace setup**.
+Choose a path in **Team settings → Setup guide**. You can reopen the guide at any time.
 
-**Starting from scratch?** Under **Team members**, enter a speaker name for each teammate. Use **Paste a list of names** for bulk setup. Click **Start my standup** when ready.
+- **Import team settings** opens a file chooser. Review the JSON file before applying it. Replacing a setup starts a fresh round.
+- **Set up with an agent** copies a prompt when you click **Copy prompt**. Paste it into a trusted assistant, answer its questions and import the JSON file it creates. No refresh is needed.
+- **Take the setup tour** walks through team members, quick links, actions after a pop, timing and update cues. Only speaker names are required. Save at the end to apply your changes or cancel to discard them.
 
 - **Pop a name** draws from the remaining speakers. You can also set Popcorn to open the speaker’s work automatically.
 - **Undo pick** puts the most recent speaker back in the draw.
