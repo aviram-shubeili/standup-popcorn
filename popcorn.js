@@ -77,7 +77,7 @@
     .panel { width: min(344px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto;
       border-radius: 20px; background: var(--paper); border: 2px solid var(--ink);
       box-shadow: 0 4px var(--ink), 0 14px 38px #21162b40; scrollbar-width: thin; }
-    .head { position: relative; padding: 14px 44px 21px; background: var(--teal); color: var(--paper); text-align: center; }
+    .head { position: relative; padding: 14px 68px 21px; background: var(--teal); color: var(--paper); text-align: center; }
     .head::after { position: absolute; content: ""; inset: auto 0 -5px; height: 15px; z-index: 1;
       background: repeating-linear-gradient(90deg,#eb4e43 0 50%,#fff2d0 50% 100%) 0 0 / 12.5% 100%;
       mask: radial-gradient(ellipse at 50% 0, black 70%, transparent 73%) 0 0 / 6.25% 100%; }
@@ -85,7 +85,13 @@
     h2::before, h2::after { content: "✦"; display: inline-block; margin: 0 10px; vertical-align: middle; color: var(--gold); font: 16px system-ui; text-shadow: none; }
     #team { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 2px;
       color: #ffda83; overflow-wrap: anywhere; }
-    .close { position: absolute; right: 9px; top: 10px; border-radius: 50%; background: #ffffff1c; width: 30px; height: 30px; font: 20px/16px system-ui; }
+    .panel-actions { position: absolute; top: 10px; right: 7px; display: flex; gap: 3px; }
+    .icon-button { border-radius: 50%; background: #ffffff1c; width: 28px; height: 28px; padding: 0; font: 20px/1 system-ui; }
+    .icon-button:hover { background: #ffffff33; }
+    #open-settings { position: absolute; top: 10px; left: 8px; font-size: 18px; }
+    .chevron { display: inline-block; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0;
+      transform: translateY(-2px) rotate(45deg); }
+    .compact .chevron { transform: translateY(2px) rotate(225deg); }
     .stage { position: relative; text-align: center; padding: 21px 12px 14px; background:
       linear-gradient(transparent 40%, var(--paper)), repeating-conic-gradient(from 6deg at 50% 49%, #ffe8ac 0deg 12deg, #fff1ca 12deg 24deg); }
     .stage .bucket { font-size: 60px; margin-bottom: 4px; }
@@ -101,15 +107,16 @@
     #timer-options label + label { margin-top: 8px; }
     #timer-options label:has(#timer-seconds) { justify-content: space-between; }
     #timer-options #track-time { width: 16px; height: 16px; accent-color: var(--teal); }
-    #view-mode { width: 100%; color: var(--teal); font-size: 12px; padding: 7px; }
-    #panel.compact :is(#timer-toggle, #manual, #track, #quick-links, #cues, #open-settings, #about, #update-note, #stats, #reset, #count) { display: none; }
-    #panel.compact .stage { padding-top: 13px; }
+    #panel.compact :is(#timer-toggle, #track, #quick-links, #cues, #about, #update-note, #stats, #reset, #count) { display: none; }
+    #panel.compact .stage { padding: 12px 12px 8px; }
     #panel.compact .stage .bucket { font-size: 36px; }
+    @media (hover: hover) and (pointer: fine) {
+      #panel.compact:not(:hover):not(:has(.body :focus-visible)) :is(#turn-actions, .progress, #speaker-links) { display: none; }
+    }
     #turn-actions { display: flex; justify-content: center; gap: 5px; margin: 5px 0; }
     #turn-actions button, #reset, #undo { color: var(--teal); font-size: 12px; }
     #stats ul { margin: 0 0 8px; padding-left: 20px; }
     #stats p { color: #695d4c; font-size: 12px; }
-    #open-settings { width: 100%; padding: 10px 0; border-top: 1px dashed #cbbca4; color: var(--teal); text-align: left; }
     #settings { width: min(850px, calc(100vw - 28px)); max-width: none; max-height: calc(100dvh - 28px);
       padding: 0; overflow: hidden; border: 2px solid var(--ink); border-radius: 20px;
       background: var(--paper); color: var(--ink); box-shadow: 0 8px var(--ink), 0 20px 60px #24203766; }
@@ -129,6 +136,9 @@
     .settings-content { padding: 18px 22px; overflow: auto; min-height: min(400px, 51vh); }
     .settings-content h3 { margin: 0 0 10px; font: bold 24px Georgia, serif; color: var(--teal); }
     .settings-content p { margin: 0 0 12px; }
+    #first-setup { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; background: #f2e5c7; padding: 10px; border-radius: 10px; margin-bottom: 12px; }
+    #first-setup button { background: var(--teal); color: var(--paper); border-radius: 7px; padding: 6px 9px; }
     .settings-footer { display: flex; align-items: center; justify-content: end; gap: 12px;
       padding: 10px 20px; border-top: 1px dashed #cbbca4; }
     .settings-footer .save { margin: 0; }
@@ -238,7 +248,11 @@
       <section class="panel" id="panel" aria-labelledby="title" hidden>
         <div class="head">
           <span id="team"></span><h2 id="title">Popcorn</h2>
-          <button class="close" id="close" aria-label="Collapse Popcorn">×</button>
+          <button class="icon-button" id="open-settings" type="button" aria-label="Team settings" title="Team settings">⚙</button>
+          <div class="panel-actions">
+            <button class="icon-button" id="view-mode" type="button" aria-label="Minimize to Presentation view"><span class="chevron" aria-hidden="true"></span></button>
+            <button class="icon-button" id="close" type="button" aria-label="Close Popcorn" title="Close Popcorn">×</button>
+          </div>
         </div>
         <div class="stage">
           ${bucket}
@@ -274,8 +288,6 @@
             <div id="cue-list"></div>
             <button id="edit-cues">Edit cues</button>
           </details>
-          <button id="open-settings" type="button">Team settings</button>
-          <button id="view-mode" type="button"></button>
           </div>
           <div id="update-note" hidden>
             <a id="update-link" href="https://github.com/aviram-shubeili/standup-popcorn/releases/latest" target="_blank" rel="noopener noreferrer"></a>
@@ -310,6 +322,7 @@
           <form id="team-form" novalidate>
             <section id="settings-members" class="settings-section">
               <h3>Team members</h3>
+              <div id="first-setup" hidden><span>Add your team below or use a setup file.</span><button id="first-import" type="button">Import team setup</button></div>
               <label for="team-name">Team name</label>
               <input id="team-name" maxlength="80" placeholder="Optional">
               <p>Use the name you want to announce. Add the Azure DevOps email to open that person’s assigned work.</p>
@@ -566,7 +579,10 @@
   function openSettings(section = 'members') {
     showSettingsSection(section);
     const dialog = find('settings');
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      dialog.showModal();
+      if (!state.names.length && section === 'members') find('members').querySelector('.member-name')?.focus();
+    }
   }
 
   function settingError(section, id, message, field) {
@@ -596,10 +612,13 @@
     const compact = !!state.compact && state.names.length > 0;
     find('panel').classList.toggle('compact', compact);
     find('view-mode').hidden = !state.names.length;
-    find('view-mode').textContent = compact ? 'Show full view' : 'Use compact view';
+    const viewLabel = compact ? 'Restore full view' : 'Minimize to Presentation view';
+    find('view-mode').setAttribute('aria-label', viewLabel);
+    find('view-mode').title = viewLabel;
     find('view-mode').disabled = busy;
     renderClock(current);
     find('project-setup').hidden = enabled;
+    find('open-settings').hidden = !enabled;
     find('meeting').hidden = !enabled;
     find('enable').disabled = busy;
     find('panel').hidden = !state.expanded;
@@ -610,6 +629,7 @@
     if (reveal && (!state.expanded || reveal.dataset.speaker !== current)) reveal.remove();
     const total = state.names.length;
     find('welcome').hidden = !!total;
+    find('first-setup').hidden = !!total || playground;
     find('save-team').textContent = !total ? 'Start my standup' : playground ? 'Save changes' : 'Save team settings';
     find('apply').disabled = busy;
     find('export').disabled = busy;
@@ -773,7 +793,9 @@
     const showTimer = !timerEnabled(latest);
     return { ...latest, showTimer, turnStarted: showTimer && currentSpeaker(latest) ? Date.now() : null };
   }));
-  find('view-mode').addEventListener('click', () => update(latest => ({ ...latest, compact: !latest.compact })));
+  find('view-mode').addEventListener('click', async () => {
+    if (await update(latest => ({ ...latest, compact: !latest.compact }))) find('view-mode').focus();
+  });
 
   find('draw').addEventListener('click', () => {
     if (remaining().length) pick();
@@ -820,6 +842,10 @@
   }));
   find('reset').addEventListener('click', startRound);
   find('open-settings').addEventListener('click', () => openSettings());
+  find('first-import').addEventListener('click', () => {
+    showSettingsSection('transfer');
+    find('file').click();
+  });
   find('edit-cues').addEventListener('click', () => openSettings('prompts'));
   find('settings-nav').addEventListener('click', event => {
     const button = event.target.closest('button[data-section]');

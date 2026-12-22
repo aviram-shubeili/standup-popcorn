@@ -52,7 +52,7 @@ The demo and screenshots use fictional team and work item data.
 
 ### Make it yours
 
-**Compact view.** Choose **Use compact view** at the bottom of Popcorn to keep the draw, current speaker, and skip actions visible. Choose **Show full view** to get back to your settings and other controls.
+**Presentation view.** Use the chevron beside **×** to minimize the panel. The current speaker, draw button, and **Call on someone** stay visible. Hover over the panel or use the keyboard to show skip, undo, and speaker links. On touch screens those actions stay visible. Use the chevron again to restore the full view. The gear opens **Team settings** in either view.
 
 **Two ways to skip.** **Come back later** puts the speaker behind everyone still waiting for a turn. **Skip today** holds them out until the next round. **Undo skip** restores the previous speaker before the next pick.
 
