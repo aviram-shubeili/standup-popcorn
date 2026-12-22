@@ -93,7 +93,7 @@ On the other machine, select **Import JSON**, review the preview, and choose **R
 
 ### Update the extension
 
-Popcorn checks the latest public GitHub release at most once a day when you open the panel. The check sends no team settings or project URL. Starting with v0.10.0, click **Download Popcorn** in the update notice to start the versioned ZIP download and open the illustrated guide. On earlier versions, use the [web update guide](https://aviram-shubeili.github.io/standup-popcorn/update.html).
+Popcorn checks for a new GitHub release when you open the panel or return to an enabled project. Automatic checks reuse the result for 24 hours. An **Update** badge on the closed launcher and a download banner in the open panel announce new versions, even in Presentation view. The check sends no team settings or project URL. Starting with v0.10.0, click **Download Popcorn** in the update notice to start the versioned ZIP download and open the illustrated guide. On earlier versions, use the [web update guide](https://aviram-shubeili.github.io/standup-popcorn/update.html).
 
 To check immediately, choose **Team settings → About & updates → Check for updates**. The Website and GitHub links open in a new tab.
 

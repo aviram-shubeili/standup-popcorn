@@ -450,6 +450,18 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         expect(page.locator('#settings #update-link')).to_be_visible()
         page.locator('#close-settings').click()
         expect(page.locator('#panel #update-link')).to_be_visible()
+        # A cached update stays discoverable without opening Settings or hovering.
+        page.locator('#pin-view').click()
+        page.mouse.move(0, 0)
+        page.reload()
+        expect(page.locator('#draw')).to_be_hidden()
+        expect(page.locator('#panel #update-link')).to_be_visible()
+        page.locator('#speaker').hover()
+        page.locator('#close').click()
+        page.reload()
+        expect(page.locator('#launch #update-badge')).to_be_visible()
+        page.locator('#launch').click()
+        expect(page.locator('#update-link')).to_contain_text('v99.0.0')
         asset = 'Standup-Popcorn-v99.0.0.zip'
         requests = []
         def serve_zip(route):
@@ -472,5 +484,17 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         with guide.expect_download(timeout=5000) as retry:
             guide.locator('#download').click()
         assert retry.value.suggested_filename == asset
+        guide.close()
+        page.bring_to_front()
+        page.locator('#speaker').hover()
+        open_settings('about')
+        worker.evaluate("() => { self.fetch = async () => Response.json({tag_name: 'v0.0.0'}) }")
+        page.locator('#check-now').click()
+        expect(page.locator('#check-status')).to_contain_text('up to date')
+        page.locator('#close-settings').click()
+        expect(page.locator('#update-note')).to_be_hidden()
+        page.locator('#speaker').hover()
+        page.locator('#close').click()
+        expect(page.locator('#update-badge')).to_be_hidden()
     finally:
         browser.close()
