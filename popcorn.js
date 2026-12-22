@@ -110,6 +110,7 @@
     #stats ul { margin: 0 0 8px; padding-left: 20px; }
     #stats p, #assignee-options p { color: #695d4c; font-size: 12px; }
     #assignee-options { margin-bottom: 10px; }
+    #assignee-options summary > span { float: right; margin-right: 12px; color: #695d4c; font-size: 12px; font-weight: 500; }
     #speaker-links { justify-content: center; padding: 5px 0; }
     #nudge { position: fixed; bottom: 14%; left: 50%; transform: translateX(-50%); width: max-content;
       max-width: 90vw; z-index: 101; pointer-events: none; }
@@ -266,11 +267,10 @@
                 </div>
                 <p class="error" id="links-error" role="alert" hidden></p>
                 <details id="assignee-options">
-                  <summary>Azure DevOps assignee values</summary>
-                  <p>By default, speaker links use the roster name. If a view uses a different Assigned To value, enter one override per line, such as Alex = Alex Example.</p>
-                  <label for="assignees">Assignee overrides</label>
-                  <textarea id="assignees" rows="2" maxlength="4000"></textarea>
-                  <p class="error" id="assignees-error" role="alert" hidden>Use one unique roster name and an assignee value per line, separated by =.</p>
+                  <summary>Azure DevOps assignees <span id="assignee-count"></span></summary>
+                  <p>For each speaker, enter the Assigned To value Azure uses. You can also paste a backlog URL already filtered to that person. Leave the field blank to keep the regular team links for that speaker.</p>
+                  <div id="assignees"></div>
+                  <p class="error" id="assignees-error" role="alert" hidden>Use a named assignee or paste an Azure DevOps URL filtered to that person. Avoid @me, which follows whoever opens the link.</p>
                 </details>
               </div>
               <button class="save" id="save-team" type="submit">Save team settings</button>
@@ -470,6 +470,45 @@
     return link;
   }
 
+  function rosterNames() {
+    const lines = find('names').value.split('\n').map(name => name.trim()).filter(Boolean);
+    return [...new Map(lines.map(name => [name.toLowerCase(), name])).values()];
+  }
+
+  function renderAssignees(names, values) {
+    find('assignees').replaceChildren(...names.map(name => {
+      const label = document.createElement('label');
+      label.textContent = name;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.dataset.speaker = name;
+      input.placeholder = 'Assigned To value or filtered URL';
+      input.value = values.get(name) ?? '';
+      label.append(input);
+      return label;
+    }));
+    updateAssigneeCount();
+  }
+
+  function assigneeFields() {
+    return [...find('assignees').querySelectorAll('input')];
+  }
+
+  function updateAssigneeCount() {
+    const fields = assigneeFields();
+    const mapped = fields.filter(field => field.value.trim()).length;
+    find('assignee-count').textContent = fields.length ? `${mapped}/${fields.length} set` : '';
+  }
+
+  function assigneeValue(input) {
+    const value = input.trim();
+    if (!/^https?:\/\//i.test(value)) return value;
+    const url = teamUrl(value);
+    if (url?.origin !== 'https://dev.azure.com') return '';
+    const values = url.searchParams.getAll('System.AssignedTo');
+    return values.length === 1 ? values[0].trim() : '';
+  }
+
   function render() {
     const available = remaining();
     const current = currentSpeaker(state);
@@ -533,14 +572,14 @@
       find('timer-default').checked = state.team.timer.enabled;
       find('timer-seconds').value = state.team.timer.seconds;
       find('track-time').checked = state.team.trackTime;
-      find('assignees').value = state.team.assignees.map(([name, value]) => name + ' = ' + value).join('\n');
+      renderAssignees(state.names, new Map(state.team.assignees));
       find('team-links').replaceChildren(...state.team.links.map(linkRow));
     }
     const quickLinks = find('quick-links');
     quickLinks.hidden = !state.team.links.length;
     quickLinks.replaceChildren(...state.team.links.map(({ label, url, newTab = externalLink(url) }) => quickLink(label, url, newTab)));
-    const assignee = state.team.assignees.find(([name]) => name === current)?.[1] ?? current;
-    const speakerLinks = current ? state.team.links.flatMap(({ label, url, newTab, forSpeaker }) => {
+    const assignee = state.team.assignees.find(([name]) => name === current)?.[1];
+    const speakerLinks = assignee && assignee.toLowerCase() !== '@me' ? state.team.links.flatMap(({ label, url, newTab, forSpeaker }) => {
       if (!forSpeaker) return [];
       const filtered = teamUrl(url);
       if (filtered?.origin !== 'https://dev.azure.com') return [];
@@ -728,10 +767,14 @@
     find('links-error').hidden = true;
     find('assignees-error').hidden = true;
   });
+  find('names').addEventListener('input', () => {
+    const drafts = new Map(assigneeFields().map(field => [field.dataset.speaker, field.value]));
+    renderAssignees(rosterNames(), drafts);
+  });
+  find('assignees').addEventListener('input', updateAssigneeCount);
   find('team-form').addEventListener('submit', async event => {
     event.preventDefault();
-    const lines = find('names').value.split('\n').map(name => name.trim()).filter(Boolean);
-    const names = [...new Map(lines.map(name => [name.toLowerCase(), name])).values()];
+    const names = rosterNames();
     if (!names.length && !state.names.length) {
       find('names').focus();
       return;
@@ -760,15 +803,13 @@
       }
       links.push({ label, url: url.href, newTab: row.querySelector('.link-tab').checked, forSpeaker });
     }
-    const assignees = find('assignees').value.trim().split(/\r?\n/).filter(line => line.trim()).map(line => {
-      const separator = line.indexOf('=');
-      if (separator < 0) return [];
-      return [line.slice(0, separator).trim(), line.slice(separator + 1).trim()];
-    });
-    if (!validAssignees(assignees, names)) {
+    const fields = assigneeFields().filter(field => field.value.trim());
+    const assignees = fields.map(field => [field.dataset.speaker, assigneeValue(field.value)]);
+    const invalid = assignees.findIndex(([, value]) => !value || value.toLowerCase() === '@me');
+    if (invalid >= 0 || !validAssignees(assignees, names)) {
       find('assignees-error').hidden = false;
       find('assignee-options').open = true;
-      find('assignees').focus();
+      fields[invalid < 0 ? 0 : invalid]?.focus();
       return;
     }
     const trackTime = find('track-time').checked;
@@ -804,8 +845,7 @@
   function validAssignees(assignees, names) {
     return Array.isArray(assignees) && assignees.every(entry =>
       Array.isArray(entry) && entry.length === 2 && names.includes(entry[0]) &&
-      typeof entry[1] === 'string' && entry[1].trim() && !/[\r\n]/.test(entry[1]) &&
-      !entry[0].includes('=')
+      typeof entry[1] === 'string' && entry[1].trim() && !/[\r\n]/.test(entry[1])
     ) && new Set(assignees.map(([name]) => name)).size === assignees.length &&
       assignees.map(entry => entry.join(' = ')).join('\n').length <= 4000;
   }
@@ -844,7 +884,8 @@
     const trackTime = team.trackTime ?? false;
     if (!validAssignees(assignees, roster) || typeof trackTime !== 'boolean') throw new Error('Invalid team preferences.');
     return {
-      team: { name: team.name.trim(), links, timer: { enabled: timer.enabled, seconds: timer.seconds }, trackTime, assignees },
+      team: { name: team.name.trim(), links, timer: { enabled: timer.enabled, seconds: timer.seconds }, trackTime,
+        assignees: assignees.map(([name, value]) => [name, value.trim()]) },
       names: roster, cues,
     };
   }

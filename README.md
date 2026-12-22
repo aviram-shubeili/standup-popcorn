@@ -56,7 +56,7 @@ The demo and screenshots use fictional team and work item data.
 
 **Two ways to skip.** **Come back later** puts the speaker behind everyone still waiting for a turn. **Skip today** holds them out until the next round. **Undo skip** restores the previous speaker before the next pick.
 
-**Speaker links.** In **Team settings**, turn on **Show a link filtered to the speaker** for a compatible Azure DevOps backlog URL. Popcorn adds or replaces the **Assigned To** filter and preserves the other parameters. Set an override under **Azure DevOps assignee values** if the view expects a value different from the roster name. Check that the target view honors the filter before sharing the configuration.
+**Speaker links.** In **Team settings**, turn on **Show a link filtered to the speaker** for a compatible Azure DevOps backlog URL. Under **Azure DevOps assignees**, each roster name has its own field. Paste a backlog URL already filtered to that person, or enter the exact **Assigned To** value Azure expects. Popcorn only shows the speaker link after an assignee is set. Regular team links remain available for every speaker. Assignee mappings are included in the shared team JSON, so review them before sharing.
 
 **Speaking time.** Opt in under **Team settings** to see average turn lengths and sample counts for the last seven days. A turn is measured from the pick to the next pick or **Finish round**. Skipped turns and turns over 15 minutes are excluded. The history stays in that browser and is excluded from shared JSON.
 
