@@ -52,7 +52,7 @@ The demo and screenshots use fictional team and work item data.
 
 ### Make it yours
 
-**Presentation view.** Use the chevron beside **×** to minimize the panel. The current speaker, draw button, and **Call on someone** stay visible. Hover over the panel or use the keyboard to show skip, undo, and speaker links. On touch screens those actions stay visible. Use the chevron again to restore the full view. The gear opens **Team settings** in either view.
+**Presentation view.** The current speaker, draw button, and **Call on someone** stay visible. Hover over the panel or move keyboard focus to the meeting controls to reveal the rest. Click the pin beside **×** to keep the full panel open. The gear opens **Team settings**. On touch screens the full controls stay visible.
 
 **Two ways to skip.** **Come back later** puts the speaker behind everyone still waiting for a turn. **Skip today** holds them out until the next round. **Undo skip** restores the previous speaker before the next pick.
 

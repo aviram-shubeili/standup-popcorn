@@ -1,5 +1,6 @@
 """Smoke test the packaged extension using intercepted sample Azure DevOps pages."""
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import parse_qs, urlparse
@@ -21,6 +22,23 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         page = browser.pages[0]
         page.set_default_timeout(5000)
         page.goto('https://dev.azure.com/example/One/_boards')
+        browser.route('https://playground.test/', lambda route: route.fulfill(
+            content_type='text/html', body='<div id="demo"></div><script data-playground src="/popcorn.js"></script>'))
+        browser.route('https://playground.test/popcorn.js', lambda route: route.fulfill(
+            path=extension / 'popcorn.js', content_type='application/javascript'))
+        for day, expected in [('2026-12-20', False), ('2026-12-21', True),
+                              ('2027-01-06', True), ('2027-01-07', False)]:
+            seasonal = browser.new_page()
+            seasonal.clock.set_fixed_time(datetime.fromisoformat(day).replace(hour=12, tzinfo=timezone.utc))
+            seasonal.goto('https://playground.test/')
+            hat = seasonal.locator('.stage .mascot-decoration')
+            expect(hat).to_have_count(1)
+            if expected:
+                expect(hat).to_be_visible()
+            else:
+                expect(hat).to_be_hidden()
+            seasonal.close()
+        page.bring_to_front()
         worker = browser.service_workers[0] if browser.service_workers else browser.wait_for_event('serviceworker')
         worker.evaluate("chrome.storage.local.set({releaseCheck: {tag: 'v0.0.0', at: Date.now()}})")
         page.locator('#launch').click()
@@ -37,6 +55,8 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         page.locator('#names').fill('Alex\nJamie')
         page.locator('#add-names').click()
         page.locator('#save-team').click()
+        page.locator('#pin-view').click()
+        expect(page.locator('#pin-view')).to_have_attribute('aria-pressed', 'true')
         expect(page.locator('#names')).to_be_hidden()
         expect(page.locator('#clock')).to_be_hidden()
         page.locator('#timer-toggle').click()
@@ -167,14 +187,14 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         expect(speaker_link).to_be_visible()
         filtered = parse_qs(urlparse(speaker_link.get_attribute('href')).query)
         assert filtered == {'view': ['backlog'], 'System.AssignedTo': ['alex@example.org']}
-        page.locator('#view-mode').click()
+        page.locator('#pin-view').click()
         expect(page.locator('#open-settings')).to_be_visible()
         expect(page.locator('#draw')).to_be_visible()
         expect(page.locator('#manual')).to_be_visible()
         page.mouse.move(0, 0)
         expect(page.locator('#skip-later')).to_be_hidden()
         page.reload()
-        expect(page.locator('#view-mode')).to_have_attribute('aria-label', 'Restore full view')
+        expect(page.locator('#pin-view')).to_have_attribute('aria-pressed', 'false')
         expect(page.locator('#manual')).to_be_visible()
         page.locator('#draw').hover()
         expect(page.locator('#skip-later')).to_be_visible()
@@ -191,7 +211,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         expect(page.locator('#speaker')).to_have_text('Alex')
         page.locator('#draw').click()
         expect(page.locator('#draw')).to_have_text('Start new round')
-        page.locator('#view-mode').click()
+        page.locator('#pin-view').click()
         page.locator('#stats summary').click()
         expect(page.locator('#stats-list')).to_contain_text('Alex')
         expect(page.locator('#stats-list')).not_to_contain_text('Jamie')

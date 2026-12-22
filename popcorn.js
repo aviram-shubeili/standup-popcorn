@@ -23,6 +23,23 @@
   const demoState = { ...defaultState, expanded: true, names: ['Alex', 'Jamie', 'Sam', 'Morgan'] };
   const host = document.createElement('standup-popcorn');
   lifetime.signal.addEventListener('abort', () => host.remove());
+  // Local calendar dates. The end date is exclusive.
+  const decorations = [{ id: 'holiday-hat', starts: '2026-12-21', ends: '2027-01-07' }];
+  let decorationCheck;
+  function refreshDecoration() {
+    clearTimeout(decorationCheck);
+    const now = new Date();
+    const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+      .map(part => String(part).padStart(2, '0')).join('-');
+    const decoration = decorations.find(({ starts, ends }) => starts <= today && today < ends);
+    if (decoration) host.dataset.decoration = decoration.id;
+    else delete host.dataset.decoration;
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    decorationCheck = setTimeout(refreshDecoration, midnight - now);
+  }
+  refreshDecoration();
+  document.addEventListener('visibilitychange', refreshDecoration, { signal: lifetime.signal });
+  lifetime.signal.addEventListener('abort', () => clearTimeout(decorationCheck));
   const panel = host.attachShadow({ mode: 'open' });
   // Intercept board shortcuts before Azure's capture handlers. Native typing still runs.
   for (const type of ['keydown', 'keypress', 'keyup']) {
@@ -40,7 +57,7 @@
   ];
   const bucket = `
     <span class="bucket" aria-hidden="true">
-      <i class="corn"></i><i class="tub"></i><i class="rim"></i><i class="face"></i>
+      <i class="corn"></i><i class="tub"></i><i class="rim"></i><i class="face"></i><i class="mascot-decoration"></i>
     </span>`;
   const styles = new CSSStyleSheet();
   styles.replaceSync(`
@@ -74,6 +91,15 @@
     .face::before, .face::after { content: ""; position: absolute; }
     .face::before { top: 28%; left: 21%; width: 13%; height: 23%; border-radius: 50%; background: var(--ink); box-shadow: .15em 0 var(--ink); }
     .face::after { top: 53%; left: 30%; width: 40%; height: 25%; border-bottom: .033em solid; border-radius: 50%; color: var(--ink); }
+    .bucket .mascot-decoration { display: none; }
+    :host([data-decoration="holiday-hat"]) .mascot-decoration {
+      display: block; background: #c33532; width: .52em; height: .31em; left: .01em; top: -.13em;
+      border-radius: 75% 32% 25% 18%; transform: rotate(-16deg); }
+    :host([data-decoration="holiday-hat"]) .mascot-decoration::before,
+    :host([data-decoration="holiday-hat"]) .mascot-decoration::after {
+      content: ""; position: absolute; border-radius: 1em; background: #fffdf4; }
+    :host([data-decoration="holiday-hat"]) .mascot-decoration::before { inset: auto -.02em -.035em; height: .1em; }
+    :host([data-decoration="holiday-hat"]) .mascot-decoration::after { left: -.06em; top: -.025em; width: .13em; height: .13em; }
     .panel { width: min(344px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto;
       border-radius: 20px; background: var(--paper); border: 2px solid var(--ink);
       box-shadow: 0 4px var(--ink), 0 14px 38px #21162b40; scrollbar-width: thin; }
@@ -89,9 +115,8 @@
     .icon-button { border-radius: 50%; background: #ffffff1c; width: 28px; height: 28px; padding: 0; font: 20px/1 system-ui; }
     .icon-button:hover { background: #ffffff33; }
     #open-settings { position: absolute; top: 10px; left: 8px; font-size: 18px; }
-    .chevron { display: inline-block; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0;
-      transform: translateY(-2px) rotate(45deg); }
-    .compact .chevron { transform: translateY(2px) rotate(225deg); }
+    #pin-view { font-size: 15px; }
+    #pin-view[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
     .stage { position: relative; text-align: center; padding: 21px 12px 14px; background:
       linear-gradient(transparent 40%, var(--paper)), repeating-conic-gradient(from 6deg at 50% 49%, #ffe8ac 0deg 12deg, #fff1ca 12deg 24deg); }
     .stage .bucket { font-size: 60px; margin-bottom: 4px; }
@@ -107,11 +132,11 @@
     #timer-options label + label { margin-top: 8px; }
     #timer-options label:has(#timer-seconds) { justify-content: space-between; }
     #timer-options #track-time { width: 16px; height: 16px; accent-color: var(--teal); }
-    #panel.compact :is(#timer-toggle, #track, #quick-links, #cues, #about, #update-note, #stats, #reset, #count) { display: none; }
-    #panel.compact .stage { padding: 12px 12px 8px; }
-    #panel.compact .stage .bucket { font-size: 36px; }
     @media (hover: hover) and (pointer: fine) {
-      #panel.compact:not(:hover):not(:has(.body :focus-visible)) :is(#turn-actions, .progress, #speaker-links) { display: none; }
+      #panel.presentation-idle:not(:hover):not(:has(.body :focus-visible)) .stage { padding: 12px 12px 8px; }
+      #panel.presentation-idle:not(:hover):not(:has(.body :focus-visible)) .stage .bucket { font-size: 36px; }
+      #panel.presentation-idle:not(:hover):not(:has(.body :focus-visible))
+        :is(#timer-toggle, #track, #quick-links, #cues, #about, #update-note, #stats, #turn-actions, .progress, #speaker-links) { display: none; }
     }
     #turn-actions { display: flex; justify-content: center; gap: 5px; margin: 5px 0; }
     #turn-actions button, #reset, #undo { color: var(--teal); font-size: 12px; }
@@ -250,7 +275,7 @@
           <span id="team"></span><h2 id="title">Popcorn</h2>
           <button class="icon-button" id="open-settings" type="button" aria-label="Team settings" title="Team settings">⚙</button>
           <div class="panel-actions">
-            <button class="icon-button" id="view-mode" type="button" aria-label="Minimize to Presentation view"><span class="chevron" aria-hidden="true"></span></button>
+            <button class="icon-button" id="pin-view" type="button" aria-label="Pin Presentation view" aria-pressed="false" title="Pin open"><span aria-hidden="true">📌</span></button>
             <button class="icon-button" id="close" type="button" aria-label="Close Popcorn" title="Close Popcorn">×</button>
           </div>
         </div>
@@ -425,7 +450,7 @@
   lifetime.signal.addEventListener('abort', stopClock);
 
   function renderClock(current) {
-    const visible = enabled && state.expanded && state.names.length > 0 && !state.compact;
+    const visible = enabled && state.expanded && state.names.length > 0;
     const on = visible && timerEnabled(state);
     const toggle = find('timer-toggle');
     toggle.hidden = !visible;
@@ -609,13 +634,12 @@
   function render() {
     const available = remaining();
     const current = currentSpeaker(state);
-    const compact = !!state.compact && state.names.length > 0;
-    find('panel').classList.toggle('compact', compact);
-    find('view-mode').hidden = !state.names.length;
-    const viewLabel = compact ? 'Restore full view' : 'Minimize to Presentation view';
-    find('view-mode').setAttribute('aria-label', viewLabel);
-    find('view-mode').title = viewLabel;
-    find('view-mode').disabled = busy;
+    const pinned = !!state.panelPinned;
+    find('panel').classList.toggle('presentation-idle', !pinned && state.names.length > 0);
+    find('pin-view').hidden = !state.names.length;
+    find('pin-view').setAttribute('aria-pressed', String(pinned));
+    find('pin-view').title = pinned ? 'Unpin panel' : 'Pin open';
+    find('pin-view').disabled = busy;
     renderClock(current);
     find('project-setup').hidden = enabled;
     find('open-settings').hidden = !enabled;
@@ -793,8 +817,8 @@
     const showTimer = !timerEnabled(latest);
     return { ...latest, showTimer, turnStarted: showTimer && currentSpeaker(latest) ? Date.now() : null };
   }));
-  find('view-mode').addEventListener('click', async () => {
-    if (await update(latest => ({ ...latest, compact: !latest.compact }))) find('view-mode').focus();
+  find('pin-view').addEventListener('click', async () => {
+    if (await update(latest => ({ ...latest, panelPinned: !latest.panelPinned }))) find('pin-view').focus();
   });
 
   find('draw').addEventListener('click', () => {
@@ -1088,7 +1112,7 @@
   find('apply').addEventListener('click', async () => {
     const setup = pendingSetup;
     if (!setup || !await update(latest => ({
-      ...setup, expanded: true, picked: [], compact: latest.compact,
+      ...setup, expanded: true, picked: [], panelPinned: latest.panelPinned,
       speakingTimes: setup.team.trackTime ? recentTurns(latest).filter(turn => setup.names.includes(turn.name)) : [],
     }))) return;
     editingTeam = false;
