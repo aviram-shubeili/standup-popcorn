@@ -846,9 +846,33 @@
     return [...find('members').children];
   }
 
-  find('prompt').value = `Help me set up Standup Popcorn for Azure DevOps. Ask one question at a time. Ask for the speaker list, an optional team name, optional labeled board or dashboard links (preserve filters), and whether to keep or customize the default update cues. Never invent people or URLs. Don't request credentials or include tokens. Offer optional Azure DevOps emails and a speaker timer. Use assignees as [speaker name, email] pairs only for supplied addresses. Keep timer seconds between 5 and 3600 (integer). Leave stats off and afterPop null. Confirm the summary with me.
-Create standup-popcorn.json as valid UTF-8 JSON using this exact structure, replacing the examples:
-${JSON.stringify({ format: 'standup-popcorn', version: 1, team: { name: 'Example', links: [{ label: 'Board', url: 'https://dev.azure.com/example/project/_boards' }], timer: defaultTimer, trackTime: false, assignees: [], afterPop: null }, names: ['Alex','Sam'], cues: defaultCues }, null, 2)}
+  find('prompt').value = `Help me set up Standup Popcorn for Azure DevOps. Ask one short question at a time, skipping anything already answered. Only speaker names are required. Never invent people, addresses or destinations. Don't request credentials or include tokens.
+
+1. Ask for speakers and an optional team name. Offer optional Azure DevOps emails now or when needed for filtering.
+2. Invite me to paste quick links together, such as sprint backlogs, boards, saved query results, dashboards or external notes. Suggest short labels. Default newTab to false for https://dev.azure.com and true elsewhere unless I prefer otherwise.
+3. Review Azure DevOps links before saving. Preserve encoding, unrelated filters, query IDs and fragments.
+   - For a backlog like /_sprints/backlog/Team/Project/Area/PI/Sprint, offer to keep the pinned sprint or try /_sprints/backlog/Team for the current sprint. Show the proposed URL and recommend checking it opens the intended sprint. Only shorten a clear iteration path with my agreement. Ask before removing any planning or iteration filters.
+   - Treat the URL parameter name as case-sensitive. Use exactly System.AssignedTo. Preserve the original capitalization of each email when decoding and storing it. If a typed address differs in case from a working filtered link, ask which to use.
+   - If System.AssignedTo is present, offer to remove it for a shared view. Keep deliberate personal links intact. A single decoded email can be mapped to a speaker if I confirm who it belongs to. Never use @Me as a speaker identity.
+4. Ask “Which of these links, if any, should also show a link filtered to the speaker?” List eligible labels only. Consider https://dev.azure.com backlogs, boards, taskboards and query results that support the System.AssignedTo URL filter. If unsure, ask for a sample filtered URL. Skip dashboards, individual items, external sites and unsupported views. Set forSpeaker true only for selected links. Remove existing System.AssignedTo values from their shared base URLs. Popcorn adds the speaker's address at runtime. Keep one link per view, not one per person.
+5. Offer to keep, edit or remove the example update cues. Ask about showing the timer by default (timer.enabled, whole seconds from 5 to 3600). Separately offer seven days of speaking-time stats in this browser (trackTime, off unless requested).
+6. Finish with a separate question even if no shortcuts were selected. “After a pop or a manual pick, should Popcorn stay here, open the speaker’s work, or open the same link for everyone?” Default to staying (afterPop null). For either open action, ask which single saved link or custom HTTPS URL, then ask this tab or a new tab. Suggest the destination's tab setting. Speaker mode requires a compatible Azure DevOps URL as above, even for a custom destination. It works independently of forSpeaker. Without a mapped email, that speaker gets no filtered shortcut or automatic speaker navigation.
+
+Confirm a summary including cleaned URLs, mappings, shortcuts and the after-pop choice before creating standup-popcorn.json. Use valid UTF-8 JSON. This example shows an opted-in speaker action, not a default:
+${JSON.stringify({
+    format: 'standup-popcorn', version: 1,
+    team: {
+      name: 'Example',
+      links: [
+        { id: 'sprint', label: 'Sprint', url: 'https://dev.azure.com/example/project/_sprints/backlog/Team', newTab: false, forSpeaker: true },
+        { id: 'notes', label: 'Notes', url: 'https://example.org/notes', newTab: true, forSpeaker: false },
+      ],
+      timer: defaultTimer, trackTime: false, assignees: [['Alex', 'alex@example.org'], ['Sam', 'sam@example.org']],
+      afterPop: { action: 'speaker', linkId: 'sprint', newTab: false },
+    },
+    names: ['Alex', 'Sam'], cues: defaultCues,
+  }, null, 2)}
+Replace all example data. Give each link a unique nonblank string id. For afterPop use null or an object with action "speaker" or "link" (same for everyone), boolean newTab and exactly one of linkId (matching a saved id) or url (custom). Use assignees as [exact speaker name, supplied email] pairs, at most one per speaker, or []. Limit mappings to 4000 characters rendered as name = email on separate lines.
 Use an empty string for no team name (maximum 80 characters), [] for no links or no cues. Use nonblank single-line strings, unique speaker names ignoring case (at least one, 4000 characters total including line breaks), and HTTPS URLs without login details. If possible save in Downloads without overwriting an existing file, otherwise offer a download or give me the JSON to save. Tell me where it is and ask me to return to Popcorn, choose the file, review and apply it. No refresh needed.`;
   find('copy').onclick = async () => {
     try {
