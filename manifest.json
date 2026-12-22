@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Standup Popcorn",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "homepage_url": "https://aviram-shubeili.github.io/standup-popcorn/",
   "icons": {
     "16": "icons/popcorn-16.png",
