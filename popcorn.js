@@ -133,10 +133,16 @@
     #timer-options label:has(#timer-seconds) { justify-content: space-between; }
     #timer-options #track-time { width: 16px; height: 16px; accent-color: var(--teal); }
     @media (hover: hover) and (pointer: fine) {
-      #panel.presentation-idle:not(:hover):not(:has(.body :focus-visible)) .stage { padding: 12px 12px 8px; }
-      #panel.presentation-idle:not(:hover):not(:has(.body :focus-visible)) .stage .bucket { font-size: 36px; }
-      #panel.presentation-idle:not(:hover):not(:has(.body :focus-visible))
-        :is(#timer-toggle, #track, #quick-links, #cues, #about, #update-note, #stats, #turn-actions, .progress, #speaker-links) { display: none; }
+      #panel.presentation-idle:not(:hover):not(:has(:focus-visible)) { width: min(230px, calc(100vw - 32px)); }
+      #panel.presentation-idle:not(:hover):not(:has(:focus-visible)) .stage {
+        display: flex; justify-content: center; align-items: center; gap: 10px; padding: 11px 12px; }
+      #panel.presentation-idle:not(:hover):not(:has(:focus-visible)) .stage .bucket { font-size: 34px; margin: 0; }
+      #panel.presentation-idle:not(:hover):not(:has(:focus-visible)) .stage [role="status"] { min-width: 0; }
+      #panel.presentation-idle:not(:hover):not(:has(:focus-visible)) #speaker { font-size: 23px; margin: 0; }
+      #panel.presentation-idle:not(:hover):not(:has(:focus-visible)) :is(.body, #caption, #timer-toggle) { display: none; }
+      /* Keep the header buttons in the tab order so focusing one reveals the panel. */
+      #panel.presentation-idle:not(:hover):not(:has(:focus-visible)) .head {
+        position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
     }
     #turn-actions { display: flex; justify-content: center; gap: 5px; margin: 5px 0; }
     #turn-actions button, #reset, #undo { color: var(--teal); font-size: 12px; }
