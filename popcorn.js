@@ -247,7 +247,18 @@
     .session-tools button:enabled:hover, #turn-actions button:enabled:hover { text-decoration: underline; }
     #reset { font-weight: 500; }
     #count { font-size: 12px; }
-    #track { height: 4px; border-radius: 4px; background: #eadcbf; overflow: hidden; margin: 4px 0 2px; }
+    #round { border: 0; }
+    #round summary { display: flex; align-items: center; gap: 7px; font-size: 12px; padding: 7px 2px; }
+    #round summary::after { font-size: 15px; }
+    #round-list { margin: 0; max-height: min(30vh, 220px); overflow: auto; overscroll-behavior: contain;
+      padding: 4px 9px; border-radius: 10px; background: #fffdf6; font-size: 13px; }
+    #round-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; }
+    #round-list li + li { border-top: 1px solid #efe4c6; }
+    #round-list span { overflow-wrap: anywhere; }
+    #round-list small { white-space: nowrap; color: #695d4c; font-size: 12px; }
+    #round-list strong { color: var(--teal); }
+    #round-list button { color: var(--teal); background: #efe4c6; border-radius: 6px; font-size: 12px; margin-left: 6px; }
+    #track { flex: 1; height: 4px; border-radius: 4px; background: #eadcbf; overflow: hidden; margin: 4px 0 2px; }
     #resources { padding: 8px 0 0; border-bottom: 1px dashed #cbbca4; }
     #quick-links { display: grid; grid-template-columns: 1fr 1fr; padding-bottom: 7px; }
     #quick-links a { align-content: center; text-align: center; padding: 5px; font-size: 12px; text-wrap: balance; }
@@ -372,7 +383,10 @@
               <button id="skip-round" type="button">Skip today</button>
             </div>
             <nav class="links" id="speaker-links" aria-label="Links for the current speaker" hidden></nav>
-            <div id="track" aria-hidden="true"><span id="fill"></span></div>
+            <details id="round">
+              <summary>Round details<span id="track" aria-hidden="true"><span id="fill"></span></span></summary>
+              <ul id="round-list" aria-label="Speaker status"></ul>
+            </details>
             <div id="resources" hidden>
               <nav class="links" id="quick-links" aria-label="Team links" hidden></nav>
               <details id="cues">
@@ -581,8 +595,8 @@
   }
   lifetime.signal.addEventListener('abort', stopClock);
 
-  function renderClock(current, choosing) {
-    const visible = !choosing && enabled && state.expanded && state.names.length > 0;
+  function renderClock(current, hidden) {
+    const visible = !hidden && enabled && state.expanded && state.names.length > 0;
     const on = visible && timerEnabled(state);
     const toggle = find('timer-toggle');
     toggle.hidden = !visible;
@@ -840,6 +854,43 @@
     return /^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(email) ? email : '';
   }
 
+  function renderRound(available, current) {
+    if (!find('round').open) return;
+    const rows = [];
+    function add(name, status, skipped = false) {
+      const row = document.createElement('li');
+      const speaker = document.createElement('span');
+      speaker.textContent = name;
+      speaker.dir = 'auto';
+      const label = document.createElement(name === current ? 'strong' : 'small');
+      label.textContent = status;
+      if (skipped) {
+        const restore = document.createElement('button');
+        restore.textContent = 'Add back';
+        restore.setAttribute('aria-label', 'Add back ' + name + ' to the draw');
+        restore.disabled = busy;
+        restore.onclick = async () => {
+          if (await update(latest => !latest.skipped?.includes(name) ? latest : ({
+            ...latest,
+            skipped: latest.skipped.filter(person => person !== name),
+            deferred: latest.deferred?.filter(person => person !== name),
+            lastSkip: latest.lastSkip?.speaker === name ? null : latest.lastSkip,
+          }))) find('round').querySelector('summary').focus({ preventScroll: true });
+        };
+        label.append(restore);
+      }
+      row.append(speaker, label);
+      rows.push(row);
+    }
+    if (current) add(current, 'Speaking');
+    for (const name of available) add(name, state.deferred?.includes(name) ? 'Later' : 'Waiting');
+    for (const name of state.skipped ?? []) add(name, 'Skipped', true);
+    for (const name of state.picked) if (name !== current) add(name, 'Spoke');
+    find('round-list').replaceChildren(...rows);
+  }
+
+  find('round').addEventListener('toggle', () => renderRound(remaining(), currentSpeaker(state)));
+
   function render() {
     const available = remaining();
     const current = currentSpeaker(state);
@@ -848,12 +899,14 @@
     const previous = hasProgress && state.sessionDay !== today && (available.length > 0 || !!current);
     if (!hasProgress || !state.expanded || previous) confirmingReset = false;
     const choosing = previous || confirmingReset;
-    find('panel').classList.toggle('presentation-idle', !pinned && state.names.length > 0);
+    find('panel').classList.toggle('presentation-idle', !choosing && !pinned && state.names.length > 0);
     find('pin-view').hidden = !state.names.length;
     find('pin-view').setAttribute('aria-pressed', String(pinned));
     find('pin-view').title = pinned ? 'Unpin panel' : 'Pin open';
     find('pin-view').disabled = busy;
-    renderClock(current, choosing);
+    const noDrawsLeft = state.names.length > 0 && !available.length;
+    renderClock(current, choosing || (noDrawsLeft && !current));
+    if (choosing || !state.expanded || !state.names.length) find('round').open = false;
     find('project-setup').hidden = enabled;
     find('open-settings').hidden = !enabled;
     find('meeting').hidden = !enabled || choosing;
@@ -883,12 +936,12 @@
       prompt.textContent = cue;
       return prompt;
     }));
-    const finished = total > 0 && !available.length;
     const skipped = state.skipped?.length ?? 0;
-    const count = available.length ? `${available.length} of ${total} left to draw` : 'Round complete';
+    const count = available.length ? `${available.length} of ${total} left to draw` : current ? 'Last speaker' : 'Round complete';
     const progress = skipped ? count + ' · ' + skipped + ' skipped' : count;
     find('count').textContent = progress;
-    find('track').hidden = !total;
+    find('round').hidden = !total;
+    renderRound(available, current);
     find('count').hidden = !total;
     if (choosing) {
       find('session-info').textContent = previous ? progress
@@ -902,12 +955,13 @@
     find('fill').style.width = total ? `${100 * (state.picked.length + skipped) / total}%` : '0%';
     find('manual').hidden = !available.length;
     find('draw').hidden = !total;
-    find('draw').textContent = !finished ? 'Pop a name' : state.speakingSince ? 'Finish round' : 'New session';
+    find('draw').textContent = !noDrawsLeft ? 'Pop a name' : current ? 'Finish round' : 'New session';
     find('draw').disabled = busy;
     find('turn-actions').hidden = !current;
-    find('skip-later').disabled = busy || !available.length;
+    find('skip-later').hidden = !available.length;
+    find('skip-later').disabled = busy;
     find('skip-round').disabled = busy;
-    find('reset').hidden = !hasProgress || (finished && !state.speakingSince);
+    find('reset').hidden = !hasProgress || noDrawsLeft;
     find('undo').hidden = !current && !state.lastSkip;
     find('undo').disabled = busy;
     find('undo').textContent = state.lastSkip ? '↶ Undo skip' : '↶ Undo pick';
@@ -1053,6 +1107,7 @@
   });
   async function startRound() {
     showResources(false);
+    find('round').open = false;
     if (await update(latest => ({
       ...latest, sessionDay: null, picked: [], skipped: [], deferred: [], betweenTurns: false, lastSkip: null,
       showTimer: null, turnStarted: null, speakingTimes: recentTurns(latest), speakingSince: null,
@@ -1066,9 +1121,11 @@
     if (await update(latest => ({ ...latest, panelPinned: !latest.panelPinned }))) find('pin-view').focus();
   });
 
-  find('draw').addEventListener('click', () => {
+  find('draw').addEventListener('click', event => {
+    // A double click can otherwise draw twice or immediately clear a finished round.
+    if (event.detail > 1) return;
     if (remaining().length) pick();
-    else if (state.speakingSince) update(latest => {
+    else if (currentSpeaker(state)) update(latest => {
       if (remaining(latest).length || !currentSpeaker(latest)) return latest;
       return {
         ...latest, betweenTurns: true, speakingTimes: finishTurn(latest, Date.now()),

@@ -47,6 +47,8 @@ The demo and screenshots use fictional team and work item data.
 - **Pop a name** draws from the remaining speakers. You can also set Popcorn to open the speaker’s work automatically.
 - **Undo pick** puts the most recent speaker back in the draw.
 - **Call on someone** gives the speaker you choose the same celebration as a random pick.
+- **Round details** shows who is speaking, waiting, deferred, skipped or finished. Choose **Add back** beside a skipped teammate to return them to the draw without interrupting the speaker.
+- **Finish round** stops the last speaker’s timer and leaves the results available until you start a new session.
 - **New session** clears picks and skips and restores the team’s timer preference. Mid-round, Popcorn asks you to confirm. Your roster, links and saved speaking stats stay in place.
 
 Popcorn remembers your place across tabs and reloads. When you return on a later day with a session still in progress, choose **Start new session** or **Resume**. Resuming keeps the picks and skips and restarts the current speaker’s timer. Popcorn uses your computer’s local date.
@@ -55,7 +57,7 @@ Popcorn remembers your place across tabs and reloads. When you return on a later
 
 **Presentation view.** At rest, Popcorn shows the speaker’s name, mascot, and countdown when the timer is active. Pause the pointer over the badge or tab to it to reveal the controls. Click the pin beside **×** to keep the full panel open. The gear opens **Team settings**. On touch screens the full controls stay visible.
 
-**Two ways to skip.** **Come back later** puts the speaker behind everyone still waiting for a turn. **Skip today** holds them out until the next round. **Undo skip** restores the previous speaker before the next pick.
+**Two ways to skip.** **Come back later** puts the speaker behind everyone still waiting for a turn. **Skip today** holds them out until the next round unless you add them back. **Undo skip** restores the previous speaker before the next pick.
 
 **Speaker links.** Under **Team settings → Team members**, enter the optional Azure DevOps email next to each speaker name. You can also paste a backlog URL filtered to one person to capture their email. In **Quick links**, enable **Show a link filtered to the speaker** for a compatible Azure DevOps backlog URL. Popcorn shows the shortcut for speakers with a configured assignee. Open **Links & cues** for the full set of team links. Team JSON includes these mappings.
 
