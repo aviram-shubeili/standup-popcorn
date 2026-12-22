@@ -261,6 +261,8 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
 
         # Simulate a session left open overnight, including an old installation without a day.
         def previous_day(legacy=False):
+            # Let the extension finish saving before the fixture changes the same record.
+            expect(page.locator('#draw')).to_be_enabled()
             worker.evaluate("""async legacy => {
                 const key = 'project:example/one';
                 const round = (await chrome.storage.local.get(key))[key];
@@ -275,6 +277,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
 
         page.locator('#timer-toggle').click()
         page.locator('#manual').select_option('Alex')
+        expect(page.locator('#speaker')).to_have_text('Alex')
         previous_day(legacy=True)
         page.reload()
         expect(page.locator('#resume')).to_have_text('Resume')
@@ -287,6 +290,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         page.locator('#skip-later').click()
         page.locator('#draw').click()
         page.locator('#skip-round').click()
+        expect(page.locator('#speaker')).to_have_text('Skipped Jamie for today')
         previous_day()
         page.locator('#new-session').click()
         expect(page.locator('#manual option')).to_have_text(['Call on someone', 'Alex', 'Jamie'])
