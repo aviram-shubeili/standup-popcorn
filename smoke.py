@@ -35,8 +35,13 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
             expect(hat).to_have_count(1)
             if expected:
                 expect(hat).to_be_visible()
+                stage = seasonal.locator('.stage')
+                assert stage.evaluate("(el) => getComputedStyle(el, '::before').animationName") == 'snow-drift'
+                seasonal.emulate_media(reduced_motion='reduce')
+                assert stage.evaluate("(el) => getComputedStyle(el, '::before').animationName") == 'none'
             else:
                 expect(hat).to_be_hidden()
+                assert seasonal.locator('.stage').evaluate("(el) => getComputedStyle(el, '::before').content") == 'none'
             seasonal.close()
         page.bring_to_front()
         worker = browser.service_workers[0] if browser.service_workers else browser.wait_for_event('serviceworker')

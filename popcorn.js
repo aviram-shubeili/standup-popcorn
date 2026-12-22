@@ -93,13 +93,21 @@
     .face::after { top: 53%; left: 30%; width: 40%; height: 25%; border-bottom: .033em solid; border-radius: 50%; color: var(--ink); }
     .bucket .mascot-decoration { display: none; }
     :host([data-decoration="holiday-hat"]) .mascot-decoration {
-      display: block; background: #c33532; width: .52em; height: .31em; left: .01em; top: -.13em;
-      border-radius: 75% 32% 25% 18%; transform: rotate(-16deg); }
-    :host([data-decoration="holiday-hat"]) .mascot-decoration::before,
+      display: block; left: .11em; top: -.19em; width: .62em; height: .40em;
+      border-radius: 75% 45% 18% 20% / 86% 100% 16% 14%;
+      background: radial-gradient(ellipse at 55% 25%, #ff7a67, transparent 48%),
+        linear-gradient(146deg, #a82935, #e7413c 52%, #972737);
+      box-shadow: inset -.055em -.065em 0 #85263655;
+      transform: rotate(-20deg); }
+    :host([data-decoration="holiday-hat"]) .mascot-decoration::before {
+      content: ""; position: absolute; inset: auto -.025em -.025em; height: .125em;
+      border-radius: .14em .13em .1em .11em;
+      background: linear-gradient(#fff, #fffbeb 58%, #e4ded5);
+      box-shadow: inset 0 .017em #fff, 0 .024em .01em #7e30335c; }
     :host([data-decoration="holiday-hat"]) .mascot-decoration::after {
-      content: ""; position: absolute; border-radius: 1em; background: #fffdf4; }
-    :host([data-decoration="holiday-hat"]) .mascot-decoration::before { inset: auto -.02em -.035em; height: .1em; }
-    :host([data-decoration="holiday-hat"]) .mascot-decoration::after { left: -.06em; top: -.025em; width: .13em; height: .13em; }
+      content: ""; position: absolute; left: -.02em; top: .044em; width: .155em; height: .155em; border-radius: 50%;
+      background: radial-gradient(circle at 34% 27%, #fff 26%, #fff9eb 53%, #dedcd7 88%);
+      box-shadow: 0 .016em .015em #7e303356; }
     .panel { width: min(344px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto;
       border-radius: 20px; background: var(--paper); border: 2px solid var(--ink);
       box-shadow: 0 4px var(--ink), 0 14px 38px #21162b40; scrollbar-width: thin; }
@@ -120,6 +128,30 @@
     .stage { position: relative; text-align: center; padding: 21px 12px 14px; background:
       linear-gradient(transparent 40%, var(--paper)), repeating-conic-gradient(from 6deg at 50% 49%, #ffe8ac 0deg 12deg, #fff1ca 12deg 24deg); }
     .stage .bucket { font-size: 60px; margin-bottom: 4px; }
+    :host([data-decoration="holiday-hat"]) .stage {
+      isolation: isolate; overflow: hidden;
+      background: linear-gradient(transparent 65%, var(--paper)),
+        radial-gradient(ellipse at 50% 46%, #fff1c7 0 24%, transparent 64%),
+        repeating-conic-gradient(from 6deg at 50% 48%, #d8e9e4 0deg 12deg, #e9f1e6 12deg 24deg); }
+    :host([data-decoration="holiday-hat"]) .stage::before,
+    :host([data-decoration="holiday-hat"]) .stage::after {
+      content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+      mask-image: linear-gradient(#000 10%, #000 46%, transparent 94%); }
+    :host([data-decoration="holiday-hat"]) .stage::before {
+      background-image: radial-gradient(circle at 15px 10px, #fff 0 2.5px, #9bc2ba80 3px, transparent 3.6px),
+        radial-gradient(circle at 54px 32px, #fff 0 1.7px, transparent 2.6px),
+        radial-gradient(circle at 83px 64px, #fff 0 3px, #9bc2ba80 3.5px, transparent 4px);
+      background-size: 113px 91px; }
+    :host([data-decoration="holiday-hat"]) .stage::after {
+      background-image: radial-gradient(circle at 25px 23px, #fff 0 3.3px, transparent 4.3px),
+        radial-gradient(circle at 91px 72px, #fff 0 2.2px, #a0bdb480 2.7px, transparent 3.2px);
+      opacity: .83; background-size: 137px 107px; }
+    @media (prefers-reduced-motion: no-preference) {
+      :host([data-decoration="holiday-hat"]) .stage::before { animation: snow-drift 14s linear infinite; }
+      :host([data-decoration="holiday-hat"]) .stage::after { animation: snow-fall 11s linear infinite; }
+    }
+    @keyframes snow-drift { to { background-position: 113px 182px; } }
+    @keyframes snow-fall { to { background-position: -137px 214px; } }
     #timer-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px; margin-top: 3px;
       color: var(--teal); font-size: 12px; border-radius: 20px; }
     #timer-toggle:hover { text-decoration: underline; }
