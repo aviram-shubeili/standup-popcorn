@@ -44,7 +44,7 @@ The demo and screenshots use fictional team and work item data.
 
 **Starting from scratch?** Under **Team members**, enter a speaker name for each teammate. Use **Paste a list of names** for bulk setup. Click **Start my standup** when ready.
 
-- **Pop a name** draws from the remaining speakers. Filter the board by assignee using Azure DevOps.
+- **Pop a name** draws from the remaining speakers. You can also set Popcorn to open the speaker’s work automatically.
 - **Undo pick** puts the most recent speaker back in the draw.
 - **Call on someone** gives the speaker you choose the same celebration as a random pick.
 - **New session** clears picks and skips and restores the team’s timer preference. Mid-round, Popcorn asks you to confirm. Your roster, links and saved speaking stats stay in place.
@@ -58,6 +58,14 @@ Popcorn remembers your place across tabs and reloads. When you return on a later
 **Two ways to skip.** **Come back later** puts the speaker behind everyone still waiting for a turn. **Skip today** holds them out until the next round. **Undo skip** restores the previous speaker before the next pick.
 
 **Speaker links.** Under **Team settings → Team members**, enter the optional Azure DevOps email next to each speaker name. You can also paste a backlog URL filtered to one person to capture their email. In **Quick links**, enable **Show a link filtered to the speaker** for a compatible Azure DevOps backlog URL. Popcorn shows the shortcut for speakers with a configured assignee. Open **Links & cues** for the full set of team links. Team JSON includes these mappings.
+
+**After a pop.** Under **Team settings → After a pop**, choose what happens once the celebration finishes. This works with **Pop a name** and **Call on someone**.
+
+- **Stay on this page** is the default.
+- **Open the speaker’s work** filters a compatible Azure DevOps backlog by the speaker’s configured email. If the email is missing, Popcorn stays on the current page.
+- **Open the same link for everyone** opens a board, dashboard or other HTTPS page without adding speaker information.
+
+Select a quick link or choose **Custom URL** to use a destination that stays off the panel. Set **Open in a new tab** here independently of your shortcut preferences. Removing a selected quick link turns the action off. Team JSON includes the action. The playground previews the setting without opening pages.
 
 **Speaking time.** Opt in under **Team settings → Timer & stats** to see average turn lengths and sample counts for the last seven days. A turn is measured from the pick to the next pick or **Finish round**. Skipped turns and turns over 15 minutes are excluded. The history stays in that browser and is excluded from shared JSON.
 

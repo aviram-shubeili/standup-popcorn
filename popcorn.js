@@ -274,6 +274,12 @@
     textarea { resize: vertical; min-height: 68px; display: block; }
     .save { background: var(--teal); color: white; padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; }
     .buttons { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+    #pop-action { color: var(--teal); font-weight: 650; }
+    #pop-target { background: #f7e9cb; border-radius: 12px; padding: 12px; }
+    #pop-target label { margin-top: 0; }
+    #pop-target .tab-option { display: flex; gap: 7px; align-items: center; margin: 4px 0 0; }
+    #pop-new-tab { width: 16px; height: 16px; accent-color: var(--teal); margin: 0; }
+    #pop-help { margin: 12px 0 0; font-size: 13px; }
     .link-row { padding: 9px; margin-bottom: 8px; background: #f7e9cb; border-radius: 10px; }
     .link-row input { margin: 0; }
     .link-row label { margin: 0; flex: 1; min-width: 0; }
@@ -401,6 +407,7 @@
         <nav id="settings-nav" aria-label="Settings sections">
           <button type="button" data-section="members">Team members</button>
           <button type="button" data-section="links">Quick links</button>
+          <button type="button" data-section="after-pop">After a pop</button>
           <button type="button" data-section="timing">Timer &amp; stats</button>
           <button type="button" data-section="prompts">Update cues</button>
           <button type="button" data-section="transfer">Import &amp; export</button>
@@ -434,6 +441,24 @@
                 <button type="button" id="current-link">+ Use this page</button>
               </div>
               <p class="error" id="links-error" role="alert" hidden></p>
+            </section>
+            <section id="settings-after-pop" class="settings-section" hidden>
+              <h3>After a pop</h3>
+              <p>Choose what happens after the celebration, whether you pop a name or call on someone.</p>
+              <label for="pop-action">Action</label>
+              <select id="pop-action">
+                <option value="none">Stay on this page</option>
+                <option value="speaker">Open the speaker’s work</option>
+                <option value="link">Open the same link for everyone</option>
+              </select>
+              <div id="pop-target" hidden>
+                <label for="pop-link">Destination</label>
+                <select id="pop-link"></select>
+                <label id="pop-custom">URL<input id="pop-url" type="url" placeholder="https://…"></label>
+                <label class="tab-option"><input id="pop-new-tab" type="checkbox">Open in a new tab ↗</label>
+                <p id="pop-help"></p>
+              </div>
+              <p class="error" id="pop-error" role="alert" hidden></p>
             </section>
             <section id="settings-timing" class="settings-section" hidden>
               <h3>Timer &amp; stats</h3>
@@ -638,9 +663,39 @@
     return !!url && url.origin !== 'https://dev.azure.com';
   }
 
-  function linkRow({ label = '', url = '', newTab = externalLink(url), forSpeaker = false } = {}) {
+  function showPopTarget() {
+    const action = find('pop-action').value;
+    find('pop-target').hidden = action === 'none';
+    find('pop-custom').hidden = !!find('pop-link').value;
+    find('pop-help').textContent = (action === 'speaker'
+      ? 'Use an Azure DevOps backlog that supports Assigned To. For speakers without an Azure email, Popcorn stays on this page.'
+      : 'This opens the saved URL without adding any speaker information.') +
+      (playground ? ' Automatic navigation only runs in the extension.' : '');
+  }
+
+  function populatePopLinks(selected) {
+    const options = [...find('team-links').children].map(row => {
+      const label = row.querySelector('.link-label').value.trim();
+      const option = new Option(label || 'Untitled link', row.dataset.id);
+      option.disabled = find('pop-action').value === 'speaker' &&
+        teamUrl(row.querySelector('.link-url').value)?.origin !== 'https://dev.azure.com';
+      return option;
+    });
+    find('pop-link').replaceChildren(...options, new Option('Custom URL…', ''));
+    find('pop-link').value = selected;
+    showPopTarget();
+  }
+
+  function selectPopLink() {
+    const row = [...find('team-links').children].find(item => item.dataset.id === find('pop-link').value);
+    find('pop-new-tab').checked = row ? row.querySelector('.link-tab').checked : externalLink(find('pop-url').value);
+    showPopTarget();
+  }
+
+  function linkRow({ id = crypto.randomUUID(), label = '', url = '', newTab = externalLink(url), forSpeaker = false } = {}) {
     const row = document.createElement('div');
     row.className = 'link-row';
+    row.dataset.id = id;
     row.innerHTML = `
       <div class="buttons">
         <label>Link name<input class="link-label" placeholder="Sprint backlog"></label>
@@ -663,11 +718,51 @@
     });
     row.querySelector('.remove').addEventListener('click', () => {
       editingTeam = true;
+      if (find('pop-link').value === row.dataset.id) {
+        find('pop-action').value = 'none';
+        find('pop-link').value = '';
+      }
       row.remove();
       find('links-error').hidden = true;
       find('add-link').focus();
     });
     return row;
+  }
+
+  function destination(link, speaker) {
+    const url = teamUrl(link.url);
+    if (!url) return null;
+    if (link.forSpeaker) {
+      const assignee = state.team.assignees.find(([name]) => name === speaker)?.[1];
+      if (url.origin !== 'https://dev.azure.com' || !assignee || assignee.toLowerCase() === '@me') return null;
+      url.searchParams.set('System.AssignedTo', assignee);
+    }
+    return url.href;
+  }
+
+  function popDestination(config, links) {
+    if (!config) return null;
+    const address = config.linkId ? links.find(link => link.id === config.linkId)?.url : config.url;
+    const url = typeof address === 'string' && teamUrl(address);
+    if (!url || typeof config.newTab !== 'boolean') return null;
+    if (config.action === 'speaker' && url.origin !== 'https://dev.azure.com') return null;
+    if (config.action !== 'speaker' && config.action !== 'link') return null;
+    return { url: url.href, forSpeaker: config.action === 'speaker', newTab: config.newTab };
+  }
+
+  function prepareAfterPop(speaker) {
+    if (playground || !state.team.afterPop) return;
+    const target = popDestination(state.team.afterPop, state.team.links);
+    const url = target && destination(target, speaker);
+    if (!url || (!target.newTab && url === location.href)) return;
+    const originPage = location.href;
+    return () => {
+      if (location.href !== originPage) return;
+      const active = popDestination(state.team.afterPop, state.team.links);
+      if (active && active.newTab === target.newTab && destination(active, speaker) === url) {
+        quickLink('', url, target.newTab).click();
+      }
+    };
   }
 
   function quickLink(label, url, newTab) {
@@ -710,6 +805,7 @@
       button.setAttribute('aria-current', String(active));
       find('settings-' + button.dataset.section).hidden = !active;
     }
+    if (section === 'after-pop') populatePopLinks(find('pop-link').value);
     find('save-team').hidden = section === 'transfer' || section === 'about';
     find(section === 'about' ? 'settings-updates' : 'panel-updates').append(find('update-note'));
   }
@@ -836,19 +932,21 @@
         : [memberRow()]));
       find('cue-text').value = (state.cues ?? defaultCues).join('\n');
       find('team-links').replaceChildren(...state.team.links.map(linkRow));
+      const action = state.team.afterPop;
+      find('pop-action').value = action?.action ?? 'none';
+      find('pop-url').value = action?.url ?? '';
+      find('pop-new-tab').checked = action?.newTab ?? false;
+      populatePopLinks(action?.linkId ?? '');
     }
     const quickLinks = find('quick-links');
     quickLinks.hidden = !state.team.links.length;
     find('toggle-resources').textContent = quickLinks.hidden ? 'Update cues' : 'Links & cues';
     quickLinks.replaceChildren(...state.team.links.map(({ label, url, newTab = externalLink(url) }) => quickLink(label, url, newTab)));
-    const assignee = state.team.assignees.find(([name]) => name === current)?.[1];
-    const speakerLinks = assignee && assignee.toLowerCase() !== '@me' ? state.team.links.flatMap(({ label, url, newTab, forSpeaker }) => {
-      if (!forSpeaker) return [];
-      const filtered = teamUrl(url);
-      if (filtered?.origin !== 'https://dev.azure.com') return [];
-      filtered.searchParams.set('System.AssignedTo', assignee);
-      return [quickLink(label + ' · ' + current, filtered.href, newTab)];
-    }) : [];
+    const speakerLinks = state.team.links.flatMap(link => {
+      if (!current || !link.forSpeaker) return [];
+      const url = destination(link, current);
+      return url ? [quickLink(link.label + ' · ' + current, url, link.newTab)] : [];
+    });
     find('speaker-links').hidden = !speakerLinks.length;
     find('speaker-links').replaceChildren(...speakerLinks);
     renderStats();
@@ -904,7 +1002,13 @@
       }
     }
     find('reveal-layer').replaceChildren(reveal);
-    setTimeout(() => reveal.remove(), 1350);
+    // Only the tab that made the pick should navigate, once the reveal finishes.
+    const afterPop = prepareAfterPop(name);
+    setTimeout(() => {
+      if (!reveal.isConnected) return;
+      reveal.remove();
+      if (!busy && !document.hidden && !find('settings').open && currentSpeaker(state) === name) afterPop?.();
+    }, 1350);
   }
 
   async function pick(name) {
@@ -1057,7 +1161,7 @@
     editingTeam = false;
     find('names').value = '';
     find('bulk-members').open = false;
-    for (const id of ['members-error', 'links-error', 'timer-error', 'settings-error']) find(id).hidden = true;
+    for (const id of ['members-error', 'links-error', 'pop-error', 'timer-error', 'settings-error']) find(id).hidden = true;
     clearImport();
     render();
   });
@@ -1091,12 +1195,25 @@
     row.querySelector('.link-label').select();
   }
   find('add-link').addEventListener('click', () => addLink());
+  find('pop-action').addEventListener('change', () => {
+    const speaker = find('pop-action').value === 'speaker';
+    const rows = [...find('team-links').children].filter(row => !speaker ||
+      teamUrl(row.querySelector('.link-url').value)?.origin === 'https://dev.azure.com');
+    const preferred = speaker && rows.find(row => row.querySelector('.link-speaker').checked);
+    populatePopLinks((preferred || rows[0])?.dataset.id ?? '');
+    selectPopLink();
+  });
+  find('pop-link').addEventListener('change', selectPopLink);
+  find('pop-url').addEventListener('input', () => {
+    find('pop-new-tab').checked = externalLink(find('pop-url').value);
+  });
   find('current-link').addEventListener('click', () => addLink({ label: document.title.trim() || project, url: location.href }));
   find('team-form').addEventListener('input', () => {
     editingTeam = true;
     find('links-error').hidden = true;
     find('members-error').hidden = true;
     find('timer-error').hidden = true;
+    find('pop-error').hidden = true;
   });
   find('team-form').addEventListener('submit', async event => {
     event.preventDefault();
@@ -1149,7 +1266,19 @@
         settingError('links', 'links-error', 'Speaker filters require a dev.azure.com link.', row.querySelector('.link-url'));
         return;
       }
-      links.push({ label, url: url.href, newTab: row.querySelector('.link-tab').checked, forSpeaker });
+      links.push({ id: row.dataset.id, label, url: url.href, newTab: row.querySelector('.link-tab').checked, forSpeaker });
+    }
+    const action = find('pop-action').value;
+    const linkId = find('pop-link').value;
+    const afterPop = action === 'none' ? null : {
+      action, newTab: find('pop-new-tab').checked,
+      ...(linkId ? { linkId } : { url: find('pop-url').value.trim() }),
+    };
+    if (afterPop && !popDestination(afterPop, links)) {
+      settingError('after-pop', 'pop-error', action === 'speaker'
+        ? 'Choose an Azure DevOps link or enter a dev.azure.com backlog URL.'
+        : 'Choose a link or enter an HTTPS URL without login details.', find(linkId ? 'pop-link' : 'pop-url'));
+      return;
     }
     const trackTime = find('track-time').checked;
     const timer = { enabled: find('timer-default').checked, seconds: find('timer-seconds').valueAsNumber };
@@ -1167,7 +1296,7 @@
         : restart ? Date.now() : latest.turnStarted;
       const lastSkip = names.includes(latest.lastSkip?.speaker) ? latest.lastSkip : null;
       return {
-        ...latest, names, picked, lastSkip, cues, team: { name, links, timer, trackTime, assignees }, showTimer, turnStarted,
+        ...latest, names, picked, lastSkip, cues, team: { name, links, timer, trackTime, assignees, afterPop }, showTimer, turnStarted,
         skipped: (latest.skipped ?? []).filter(person => names.includes(person)),
         deferred: (latest.deferred ?? []).filter(person => names.includes(person)),
         speakingTimes: trackTime ? recentTurns(latest) : [],
@@ -1216,8 +1345,19 @@
       if (link.newTab !== undefined && typeof link.newTab !== 'boolean') throw new Error('Invalid link tab setting.');
       if (link.forSpeaker !== undefined && (typeof link.forSpeaker !== 'boolean' ||
           (link.forSpeaker && url.origin !== 'https://dev.azure.com'))) throw new Error('Invalid speaker link.');
-      return { label: link.label.trim(), url: url.href, newTab: link.newTab ?? externalLink(url.href), forSpeaker: link.forSpeaker ?? false };
+      if (link.id !== undefined && !nonempty(link.id)) throw new Error('Invalid link ID.');
+      return { id: link.id ?? crypto.randomUUID(), label: link.label.trim(), url: url.href,
+        newTab: link.newTab ?? externalLink(url.href), forSpeaker: link.forSpeaker ?? false };
     });
+    if (new Set(links.map(link => link.id)).size !== links.length) throw new Error('Duplicate link ID.');
+    let afterPop = null;
+    if (team.afterPop != null) {
+      const { action, linkId, url, newTab } = team.afterPop;
+      if ((linkId !== undefined && !nonempty(linkId)) || (linkId && url !== undefined) || !popDestination(team.afterPop, links)) {
+        throw new Error('Check the action and destination under After a pop.');
+      }
+      afterPop = { action, newTab, ...(linkId ? { linkId } : { url }) };
+    }
     const timer = team.timer === undefined ? defaultTimer : team.timer;
     if (typeof timer?.enabled !== 'boolean' || !Number.isInteger(timer.seconds) ||
         timer.seconds < 5 || timer.seconds > 3600) {
@@ -1228,7 +1368,7 @@
     const trackTime = team.trackTime ?? false;
     if (!validAssignees(assignees, roster) || typeof trackTime !== 'boolean') throw new Error('Invalid team preferences.');
     return {
-      team: { name: team.name.trim(), links, timer: { enabled: timer.enabled, seconds: timer.seconds }, trackTime,
+      team: { name: team.name.trim(), links, afterPop, timer: { enabled: timer.enabled, seconds: timer.seconds }, trackTime,
         assignees: assignees.map(([name, value]) => [name, value.trim()]) },
       names: roster, cues,
     };
@@ -1268,8 +1408,11 @@
     try {
       pendingSetup = parseSetup(await file.text());
       const { team, names, cues } = pendingSetup;
+      const automatic = popDestination(team.afterPop, team.links);
       find('review-text').textContent = [
         team.name || 'Unnamed team',
+        ...(automatic ? ['After a pop · ' + (automatic.forSpeaker ? 'Speaker’s work' : 'Same link') +
+          (automatic.newTab ? ' in a new tab' : ' in this tab') + ' — ' + automatic.url] : []),
         `${names.length} speakers · ${team.links.length} links · ${cues.length} cues`,
         team.timer.enabled ? `Timer: ${team.timer.seconds}s per speaker` : 'Timer off by default',
         names.join(', '),
