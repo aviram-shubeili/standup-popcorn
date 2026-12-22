@@ -52,7 +52,7 @@ The demo and screenshots use fictional team and work item data.
 
 ### Make it yours
 
-**Presentation view.** At rest, Popcorn shows the speaker’s name and mascot. Hover over the panel or tab to it to reveal the controls, including **Pop a name** and **Call on someone**. Click the pin beside **×** to keep the full panel open. The gear opens **Team settings**. On touch screens the full controls stay visible.
+**Presentation view.** At rest, Popcorn shows the speaker’s name, mascot, and countdown when the timer is active. Pause the pointer over the badge or tab to it to reveal the controls. Click the pin beside **×** to keep the full panel open. The gear opens **Team settings**. On touch screens the full controls stay visible.
 
 **Two ways to skip.** **Come back later** puts the speaker behind everyone still waiting for a turn. **Skip today** holds them out until the next round. **Undo skip** restores the previous speaker before the next pick.
 

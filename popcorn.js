@@ -157,6 +157,8 @@
     #timer-toggle:hover { text-decoration: underline; }
     #timer-toggle[aria-pressed="true"] { background: var(--teal); color: var(--paper); }
     #clock { color: var(--gold); font: 750 16px/1.25 system-ui; font-variant-numeric: tabular-nums; }
+    #idle-clock { display: none; border-radius: 20px; padding: 3px 8px; color: var(--paper); background: var(--teal);
+      flex: none; font: 700 14px/1.25 system-ui; font-variant-numeric: tabular-nums; }
     #timer-options { background: #f7e9cb; border-radius: 10px; padding: 10px; margin: 0 0 10px; }
     #timer-options label { display: flex; align-items: center; gap: 7px; margin: 0; }
     #timer-options input { margin: 0; width: 72px; }
@@ -165,15 +167,16 @@
     #timer-options label:has(#timer-seconds) { justify-content: space-between; }
     #timer-options #track-time { width: 16px; height: 16px; accent-color: var(--teal); }
     @media (hover: hover) and (pointer: fine) {
-      #panel.presentation-idle:not(:hover):not(:has(:focus-visible)) { width: min(230px, calc(100vw - 32px)); }
-      #panel.presentation-idle:not(:hover):not(:has(:focus-visible)) .stage {
+      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) { width: min(230px, calc(100vw - 32px)); }
+      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) .stage {
         display: flex; justify-content: center; align-items: center; gap: 10px; padding: 11px 12px; }
-      #panel.presentation-idle:not(:hover):not(:has(:focus-visible)) .stage .bucket { font-size: 34px; margin: 0; }
-      #panel.presentation-idle:not(:hover):not(:has(:focus-visible)) .stage [role="status"] { min-width: 0; }
-      #panel.presentation-idle:not(:hover):not(:has(:focus-visible)) #speaker { font-size: 23px; margin: 0; }
-      #panel.presentation-idle:not(:hover):not(:has(:focus-visible)) :is(.body, #caption, #timer-toggle) { display: none; }
+      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) .stage .bucket { font-size: 34px; margin: 0; }
+      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) .stage [role="status"] { min-width: 0; }
+      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) #speaker { font-size: 23px; margin: 0; }
+      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) #idle-clock { display: inline-block; }
+      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) :is(.body, #caption, #timer-toggle) { display: none; }
       /* Keep the header buttons in the tab order so focusing one reveals the panel. */
-      #panel.presentation-idle:not(:hover):not(:has(:focus-visible)) .head {
+      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) .head {
         position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
     }
     #turn-actions { display: flex; justify-content: center; gap: 5px; margin: 5px 0; }
@@ -320,6 +323,7 @@
         <div class="stage">
           ${bucket}
           <div role="status" aria-atomic="true"><span id="caption"></span><strong id="speaker"></strong></div>
+          <span id="idle-clock" role="timer" aria-label="Speaker time remaining" hidden></span>
           <button id="timer-toggle" title="Change the speaker timer for this round">
             <span id="clock" role="timer"></span><span id="timer-label"></span>
           </button>
@@ -471,6 +475,29 @@
   find('project-name').textContent = project;
   let busy = true;
   let editingTeam = false;
+  const meetingPanel = find('panel');
+  let hoverTimer;
+  function resetHover() {
+    clearTimeout(hoverTimer);
+    meetingPanel.classList.remove('pointer-reveal');
+  }
+  meetingPanel.addEventListener('pointerenter', event => {
+    if (event.pointerType !== 'mouse') return;
+    if (meetingPanel.querySelector(':focus-visible')) {
+      meetingPanel.classList.add('pointer-reveal');
+      return;
+    }
+    hoverTimer = setTimeout(() => meetingPanel.classList.add('pointer-reveal'), 220);
+  });
+  // Keep the controls in place when the facilitator switches from keyboard to mouse.
+  meetingPanel.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse') {
+      clearTimeout(hoverTimer);
+      meetingPanel.classList.add('pointer-reveal');
+    }
+  });
+  meetingPanel.addEventListener('pointerleave', resetHover);
+  lifetime.signal.addEventListener('abort', resetHover);
 
   function withTeamSettings(stored) {
     if (!stored) return defaultState;
@@ -496,9 +523,11 @@
     toggle.setAttribute('aria-pressed', String(on));
     find('timer-label').textContent = on ? 'Hide timer' : 'Show timer';
     const clock = find('clock');
+    const idleClock = find('idle-clock');
     clock.hidden = !on;
     const deadline = on && current && state.turnStarted
       ? state.turnStarted + state.team.timer.seconds * 1000 : null;
+    idleClock.hidden = !deadline;
     if (activeDeadline !== deadline) stopClock();
     if (!on || (deadline && deadline === activeDeadline)) return;
     activeDeadline = deadline;
@@ -506,6 +535,7 @@
       const left = deadline ? Math.max(0, deadline - Date.now()) : state.team.timer.seconds * 1000;
       const seconds = Math.ceil(left / 1000);
       clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+      idleClock.textContent = clock.textContent;
       if (!deadline) return;
       if (left) {
         tick = setTimeout(() => refresh(false), left % 1000 || 1000);
@@ -683,10 +713,14 @@
     find('open-settings').hidden = !enabled;
     find('meeting').hidden = !enabled;
     find('enable').disabled = busy;
-    find('panel').hidden = !state.expanded;
+    meetingPanel.hidden = !state.expanded;
+    if (!state.expanded) resetHover();
     find('launch').setAttribute('aria-expanded', String(state.expanded));
     find('caption').textContent = !enabled ? 'Welcome' : current ? 'Your turn' : 'Speaker draw';
-    find('speaker').textContent = !enabled ? 'Set up Popcorn' : current || (state.names.length ? 'Ready to pop' : 'Add your team');
+    let speakerLabel = state.names.length ? 'Ready to pop' : 'Add your team';
+    if (state.lastSkip?.kind === 'deferred') speakerLabel = state.lastSkip.speaker + ' will come back later';
+    if (state.lastSkip?.kind === 'skipped') speakerLabel = 'Skipped ' + state.lastSkip.speaker + ' for today';
+    find('speaker').textContent = !enabled ? 'Set up Popcorn' : current || speakerLabel;
     const reveal = find('reveal-layer').firstElementChild;
     if (reveal && (!state.expanded || reveal.dataset.speaker !== current)) reveal.remove();
     const total = state.names.length;
