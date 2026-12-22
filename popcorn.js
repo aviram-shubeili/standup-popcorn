@@ -25,21 +25,26 @@
   lifetime.signal.addEventListener('abort', () => host.remove());
   // Local calendar dates. The end date is exclusive.
   const decorations = [{ id: 'holiday-hat', starts: '2026-12-21', ends: '2027-01-07' }];
-  let decorationCheck;
-  function refreshDecoration() {
-    clearTimeout(decorationCheck);
-    const now = new Date();
-    const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+  function localDay(date = new Date()) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
       .map(part => String(part).padStart(2, '0')).join('-');
+  }
+
+  let calendarCheck, today;
+  function refreshCalendar() {
+    clearTimeout(calendarCheck);
+    const now = new Date();
+    const previousDay = today;
+    today = localDay(now);
+    if (previousDay && previousDay !== today) render();
     const decoration = decorations.find(({ starts, ends }) => starts <= today && today < ends);
     if (decoration) host.dataset.decoration = decoration.id;
     else delete host.dataset.decoration;
     const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-    decorationCheck = setTimeout(refreshDecoration, midnight - now);
+    calendarCheck = setTimeout(refreshCalendar, midnight - now);
   }
-  refreshDecoration();
-  document.addEventListener('visibilitychange', refreshDecoration, { signal: lifetime.signal });
-  lifetime.signal.addEventListener('abort', () => clearTimeout(decorationCheck));
+  document.addEventListener('visibilitychange', refreshCalendar, { signal: lifetime.signal });
+  lifetime.signal.addEventListener('abort', () => clearTimeout(calendarCheck));
   const panel = host.attachShadow({ mode: 'open' });
   // Intercept board shortcuts before Azure's capture handlers. Native typing still runs.
   for (const type of ['keydown', 'keypress', 'keyup']) {
@@ -108,26 +113,28 @@
       content: ""; position: absolute; left: -.02em; top: .044em; width: .155em; height: .155em; border-radius: 50%;
       background: radial-gradient(circle at 34% 27%, #fff 26%, #fff9eb 53%, #dedcd7 88%);
       box-shadow: 0 .016em .015em #7e303356; }
-    .panel { width: min(344px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto;
+    .panel { width: min(308px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto;
       border-radius: 20px; background: var(--paper); border: 2px solid var(--ink);
       box-shadow: 0 4px var(--ink), 0 14px 38px #21162b40; scrollbar-width: thin; }
-    .head { position: relative; padding: 14px 68px 21px; background: var(--teal); color: var(--paper); text-align: center; }
-    .head::after { position: absolute; content: ""; inset: auto 0 -5px; height: 15px; z-index: 1;
+    .head { position: relative; padding: 5px 68px 11px 44px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 10px; min-height: 43px; background: var(--teal); color: var(--paper); text-align: center; }
+    .head::after { position: absolute; content: ""; inset: auto 0 -5px; height: 9px; z-index: 1;
       background: repeating-linear-gradient(90deg,#eb4e43 0 50%,#fff2d0 50% 100%) 0 0 / 12.5% 100%;
       mask: radial-gradient(ellipse at 50% 0, black 70%, transparent 73%) 0 0 / 6.25% 100%; }
     h2 { margin: 0; font: 900 30px/1.1 Georgia, serif; letter-spacing: -1.5px; text-shadow: 0 2px #b64633; }
     h2::before, h2::after { content: "✦"; display: inline-block; margin: 0 10px; vertical-align: middle; color: var(--gold); font: 16px system-ui; text-shadow: none; }
     #team { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 2px;
       color: #ffda83; overflow-wrap: anywhere; }
-    .panel-actions { position: absolute; top: 10px; right: 7px; display: flex; gap: 3px; }
+    .panel-actions { position: absolute; top: 4px; right: 7px; display: flex; gap: 3px; }
     .icon-button { border-radius: 50%; background: #ffffff1c; width: 28px; height: 28px; padding: 0; font: 20px/1 system-ui; }
     .icon-button:hover { background: #ffffff33; }
-    #open-settings { position: absolute; top: 10px; left: 8px; font-size: 18px; }
+    #open-settings { position: absolute; top: 4px; left: 8px; font-size: 18px; }
     #pin-view { font-size: 15px; }
     #pin-view[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
-    .stage { position: relative; text-align: center; padding: 21px 12px 14px; background:
+    .stage { position: relative; text-align: center; display: flex; justify-content: center; align-items: center;
+      gap: 10px; padding: 13px 12px 10px; background:
       linear-gradient(transparent 40%, var(--paper)), repeating-conic-gradient(from 6deg at 50% 49%, #ffe8ac 0deg 12deg, #fff1ca 12deg 24deg); }
-    .stage .bucket { font-size: 60px; margin-bottom: 4px; }
+    .stage .bucket { font-size: 34px; flex: none; }
+    .stage [role="status"] { min-width: 0; }
     :host([data-decoration="holiday-hat"]) .stage {
       isolation: isolate; overflow: hidden;
       background: linear-gradient(transparent 65%, var(--paper)),
@@ -152,9 +159,10 @@
     }
     @keyframes snow-drift { to { background-position: 113px 182px; } }
     @keyframes snow-fall { to { background-position: -137px 214px; } }
-    #timer-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px; margin-top: 3px;
+    #timer-toggle { display: inline-flex; align-items: center; flex: none; padding: 4px 9px; border: 1px solid #064d5044;
       color: var(--teal); font-size: 12px; border-radius: 20px; }
     #timer-toggle:hover { text-decoration: underline; }
+    #timer-toggle[aria-pressed="true"] #timer-label { display: none; }
     #timer-toggle[aria-pressed="true"] { background: var(--teal); color: var(--paper); }
     #clock { color: var(--gold); font: 750 16px/1.25 system-ui; font-variant-numeric: tabular-nums; }
     #idle-clock { display: none; border-radius: 20px; padding: 3px 8px; color: var(--paper); background: var(--teal);
@@ -168,19 +176,15 @@
     #timer-options #track-time { width: 16px; height: 16px; accent-color: var(--teal); }
     @media (hover: hover) and (pointer: fine) {
       #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) { width: min(230px, calc(100vw - 32px)); }
-      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) .stage {
-        display: flex; justify-content: center; align-items: center; gap: 10px; padding: 11px 12px; }
-      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) .stage .bucket { font-size: 34px; margin: 0; }
-      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) .stage [role="status"] { min-width: 0; }
-      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) #speaker { font-size: 23px; margin: 0; }
+      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) .stage { padding-block: 11px; }
       #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) #idle-clock { display: inline-block; }
-      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) :is(.body, #caption, #timer-toggle) { display: none; }
+      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) :is(.body, #timer-toggle) { display: none; }
       /* Keep the header buttons in the tab order so focusing one reveals the panel. */
       #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) .head {
         position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
     }
-    #turn-actions { display: flex; justify-content: center; gap: 5px; margin: 5px 0; }
-    #turn-actions button, #reset, #undo { color: var(--teal); font-size: 12px; }
+    #turn-actions { display: flex; justify-content: center; gap: 10px; margin-top: 2px; }
+    #turn-actions button { color: var(--teal); font-size: 12px; }
     #stats ul { margin: 0 0 8px; padding-left: 20px; }
     #stats p { color: #695d4c; font-size: 12px; }
     #settings { width: min(850px, calc(100vw - 28px)); max-width: none; max-height: calc(100dvh - 28px);
@@ -220,32 +224,46 @@
       #settings-nav button { width: auto; flex: none; margin: 0; }
       .settings-content { min-height: 0; padding: 12px; }
     }
-    #speaker-links { justify-content: center; padding: 5px 0; }
+    #speaker-links { justify-content: center; padding: 0 0 8px; }
+    #speaker-links a { padding: 4px 9px; }
     #nudge { position: fixed; bottom: 14%; left: 50%; transform: translateX(-50%); width: max-content;
       max-width: 90vw; z-index: 101; pointer-events: none; }
     #nudge strong { display: block; background: var(--gold); border: 2px solid var(--ink); border-radius: 18px;
       box-shadow: 0 4px var(--ink); padding: 13px 21px; text-align: center; font: bold 22px Georgia,serif; }
     @media (prefers-reduced-motion: no-preference) { #nudge strong { animation: pop .35s both; } }
-    #caption, .eyebrow { display: block; color: #a6352e; text-transform: uppercase; font-size: 11px; font-weight: 800; letter-spacing: 1.65px; }
-    #speaker { display: block; font: bold 29px/1.12 Georgia, serif; letter-spacing: -.8px; overflow-wrap: anywhere; margin: 4px 0; }
-    .body { padding: 0 16px 12px; }
+    .eyebrow { display: block; color: #a6352e; text-transform: uppercase; font-size: 11px; font-weight: 800; letter-spacing: 1.65px; }
+    #speaker { display: block; font: bold 23px/1.12 Georgia, serif; letter-spacing: -.4px; overflow-wrap: anywhere; }
+    .body { padding: 0 12px 6px; }
     .primary { color: #fff9e7; background: var(--red); border-radius: 12px; border: 2px solid var(--ink);
       box-shadow: 0 3px var(--ink); padding: 10px 12px; width: 100%; font-size: 16px; margin-bottom: 4px; }
     .primary:enabled:active { transform: translateY(2px); box-shadow: 0 1px var(--ink); }
     .primary:disabled { background: var(--teal); opacity: 1; }
-    .progress { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; margin-top: 7px; }
-    #manual { margin: 8px 0 0; border: 1px solid #afbea5; border-radius: 10px; color: var(--teal);
-      background: #f6f2d8; font-weight: 700; text-align: center; }
-    #manual option { text-align: left; }
-    #undo, #reset { color: var(--teal); padding-inline: 2px; }
+    .draw-row { display: flex; gap: 7px; align-items: stretch; }
+    .draw-row .primary { flex: 1; padding: 6px; font-size: 15px; margin: 0 0 3px; }
+    #manual { width: 49%; min-width: 0; margin: 0; padding: 5px; border: 1px solid #afbea5;
+      border-radius: 10px; color: var(--teal); background: #f6f2d8; font-size: 13px; font-weight: 700; }
+    .session-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px; }
+    .session-tools button { color: var(--teal); padding: 6px 2px; font-size: 12px; }
+    .session-tools button:enabled:hover, #turn-actions button:enabled:hover { text-decoration: underline; }
     #reset { font-weight: 500; }
-    #count { margin-right: auto; }
-    #track { height: 6px; border-radius: 4px; background: #eadcbf; overflow: hidden; margin: 2px 0 13px; }
+    #count { font-size: 12px; }
+    #track { height: 4px; border-radius: 4px; background: #eadcbf; overflow: hidden; margin: 4px 0 2px; }
+    #resources { padding: 8px 0 0; border-bottom: 1px dashed #cbbca4; }
+    #quick-links { display: grid; grid-template-columns: 1fr 1fr; padding-bottom: 7px; }
+    #quick-links a { align-content: center; text-align: center; padding: 5px; font-size: 12px; text-wrap: balance; }
+    #toggle-resources::after { content: " +"; }
+    #toggle-resources[aria-expanded="true"]::after { content: " −"; }
+    #cues summary { padding: 6px 0; font-size: 13px; }
+    #cue-list p { overflow-wrap: anywhere; margin: 5px 0 8px; font-size: 13px; }
+    #session-choice { text-align: center; padding-bottom: 5px; }
+    #session-choice p { margin: 0 0 9px; font-size: 13px; }
+    #session-choice button { font-size: 14px; width: auto; padding: 6px 12px; }
+    #resume { color: var(--teal); }
     #fill { display: block; height: 100%; background: var(--teal); transition: width .25s; }
     .links { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 12px; }
     .links a { border: 1px solid #c6cab1; border-radius: 8px; padding: 6px 9px; font-size: 13px; font-weight: 650;
       text-decoration: none; color: var(--teal); background: #f6f2d8; overflow-wrap: anywhere; }
-    .links a[target="_blank"]::after { content: " ↗"; }
+    .links a[target="_blank"]::after { content: " ↗"; }
     details { border-top: 1px dashed #cbbca4; }
     summary { list-style: none; color: var(--teal); padding: 10px 0; font-weight: 700; }
     summary::after { content: "+"; float: right; font: 18px/1 system-ui; }
@@ -266,7 +284,6 @@
     .tools { display: flex; gap: 6px; margin: 4px 0 10px; flex-wrap: wrap; }
     .tools button, #edit-cues { color: var(--teal); background: #efe4c6; border-radius: 8px; font-size: 13px; }
     #edit-cues { margin-bottom: 10px; }
-    #cue-list p { overflow-wrap: anywhere; }
     #welcome { text-align: center; margin: 0 0 12px; }
     #transfer p { font-size: 13px; overflow-wrap: anywhere; }
     #update-note { border: 1px dashed #ad7127; border-radius: 12px; background: #ffe6a5; padding: 10px; text-align: center; }
@@ -305,15 +322,15 @@
     styles.insertRule(':host { position: static; display: block; }', styles.cssRules.length);
     styles.insertRule('.panel { max-height: none; width: min(360px, 100%); }', styles.cssRules.length);
     styles.insertRule('.shell { display: block; }', styles.cssRules.length);
-    styles.insertRule('#close, #cues { display: none; }', styles.cssRules.length);
+    styles.insertRule('#close, [data-section="about"] { display: none; }', styles.cssRules.length);
     styles.insertRule('.reveal { z-index: 100; }', styles.cssRules.length);
   }
   panel.adoptedStyleSheets = [styles];
   panel.innerHTML = `
     <div class="shell">
-      <section class="panel" id="panel" aria-labelledby="title" hidden>
+      <section class="panel" id="panel" aria-label="Standup Popcorn" hidden>
         <div class="head">
-          <span id="team"></span><h2 id="title">Popcorn</h2>
+          <span id="team"></span><span id="count"></span>
           <button class="icon-button" id="open-settings" type="button" aria-label="Team settings" title="Team settings">⚙</button>
           <div class="panel-actions">
             <button class="icon-button" id="pin-view" type="button" aria-label="Pin Presentation view" aria-pressed="false" title="Pin open"><span aria-hidden="true">📌</span></button>
@@ -322,7 +339,7 @@
         </div>
         <div class="stage">
           ${bucket}
-          <div role="status" aria-atomic="true"><span id="caption"></span><strong id="speaker"></strong></div>
+          <div role="status" aria-atomic="true"><strong id="speaker" dir="auto"></strong></div>
           <span id="idle-clock" role="timer" aria-label="Speaker time remaining" hidden></span>
           <button id="timer-toggle" title="Change the speaker timer for this round">
             <span id="clock" role="timer"></span><span id="timer-label"></span>
@@ -333,41 +350,44 @@
             <p>Enable Popcorn for <strong id="project-name"></strong>?</p>
             <button id="enable" class="primary">Use this project</button>
           </div>
+          <div id="session-choice" hidden>
+            <p id="session-info"></p>
+            <button class="primary" id="new-session">Start new session</button>
+            <button id="resume">Resume</button>
+          </div>
           <div id="meeting" hidden>
-          <p id="welcome" hidden>Enter your teammates below. Popcorn picks each person once per round.</p>
-          <button class="primary" id="draw">Pop a name</button>
-          <div id="turn-actions">
-            <button id="skip-later" type="button">Come back later</button>
-            <button id="skip-round" type="button">Skip today</button>
+            <p id="welcome" hidden>Enter your teammates below. Popcorn picks each person once per round.</p>
+            <div class="draw-row">
+              <button class="primary" id="draw">Pop a name</button>
+              <select id="manual" aria-label="Call on someone"></select>
+            </div>
+            <div id="turn-actions">
+              <button id="skip-later" type="button">Come back later</button>
+              <button id="skip-round" type="button">Skip today</button>
+            </div>
+            <nav class="links" id="speaker-links" aria-label="Links for the current speaker" hidden></nav>
+            <div id="track" aria-hidden="true"><span id="fill"></span></div>
+            <div id="resources" hidden>
+              <nav class="links" id="quick-links" aria-label="Team links" hidden></nav>
+              <details id="cues">
+                <summary>Update cues</summary>
+                <div id="cue-list"></div>
+                <button id="edit-cues">Edit cues</button>
+              </details>
+            </div>
+            <div class="session-tools">
+              <button id="toggle-resources" aria-expanded="false" aria-controls="resources">Links &amp; cues</button>
+              <button id="undo">↶ Undo pick</button>
+              <button id="reset">New session</button>
+            </div>
           </div>
-          <nav class="links" id="speaker-links" aria-label="Links for the current speaker" hidden></nav>
-          <select id="manual" aria-label="Call on someone"></select>
-          <div class="progress"><span id="count"></span><button id="undo">↶ Undo pick</button><button id="reset" aria-label="Restart round">Restart</button></div>
-          <div id="track" aria-hidden="true"><span id="fill"></span></div>
-          <nav class="links" id="quick-links" aria-label="Team links" hidden></nav>
-          <details id="stats" hidden>
-            <summary>Speaking time · Last 7 days</summary>
-            <p>Average time from drawing a name to moving on. Turns over 15 minutes are ignored. Stored in this browser.</p>
-            <ul id="stats-list"></ul>
-          </details>
-          <details id="cues">
-            <summary>Update cues</summary>
-            <div id="cue-list"></div>
-            <button id="edit-cues">Edit cues</button>
-          </details>
-          </div>
-          <div id="update-note" hidden>
-            <a id="update-link" href="https://github.com/aviram-shubeili/standup-popcorn/releases/latest" target="_blank" rel="noopener noreferrer"></a>
-            <small>Downloads the ZIP and opens the update guide.</small>
+          <div id="panel-updates">
+            <div id="update-note" hidden>
+              <a id="update-link" href="https://github.com/aviram-shubeili/standup-popcorn/releases/latest" target="_blank" rel="noopener noreferrer"></a>
+              <small>Downloads the ZIP and opens the update guide.</small>
+            </div>
           </div>
           <p class="error" id="error" role="alert" hidden></p>
-          <footer id="about" aria-label="About Standup Popcorn" hidden>
-            <span id="installed-version"></span>
-            <a href="https://aviram-shubeili.github.io/standup-popcorn/" target="_blank" rel="noopener noreferrer">Website ↗</a>
-            <a href="https://github.com/aviram-shubeili/standup-popcorn" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-            <button id="check-now" type="button">Check for updates</button>
-            <p id="check-status" role="status"></p>
-          </footer>
         </div>
       </section>
       <button class="launch" id="launch" aria-controls="panel" aria-expanded="false">${bucket} Popcorn</button>
@@ -384,6 +404,7 @@
           <button type="button" data-section="timing">Timer &amp; stats</button>
           <button type="button" data-section="prompts">Update cues</button>
           <button type="button" data-section="transfer">Import &amp; export</button>
+          <button type="button" data-section="about">About &amp; updates</button>
         </nav>
         <div class="settings-content">
           <form id="team-form" novalidate>
@@ -421,6 +442,11 @@
                 <label>Seconds per speaker<input id="timer-seconds" type="number" min="5" max="3600"></label>
                 <label><input id="track-time" type="checkbox">Keep 7 days of speaking-time stats</label>
               </div>
+              <details id="stats" hidden>
+                <summary>Speaking time · Last 7 days</summary>
+                <p>Average time from drawing a name to moving on. Turns over 15 minutes are ignored. Stored in this browser.</p>
+                <ul id="stats-list"></ul>
+              </details>
               <p class="error" id="timer-error" role="alert" hidden>Enter a whole number from 5 to 3600.</p>
             </section>
             <section id="settings-prompts" class="settings-section" hidden>
@@ -430,6 +456,17 @@
               <div class="tools"><button type="button" id="default-cues">Use defaults</button></div>
             </section>
           </form>
+          <section id="settings-about" class="settings-section" hidden>
+            <h3>About &amp; updates</h3>
+            <div id="settings-updates"></div>
+            <footer id="about" aria-label="About Standup Popcorn" hidden>
+              <span id="installed-version"></span>
+              <a href="https://aviram-shubeili.github.io/standup-popcorn/" target="_blank" rel="noopener noreferrer">Website ↗</a>
+              <a href="https://github.com/aviram-shubeili/standup-popcorn" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+              <button id="check-now" type="button">Check for updates</button>
+              <p id="check-status" role="status"></p>
+            </footer>
+          </section>
           <section id="settings-transfer" class="settings-section" hidden>
             <h3>Import &amp; export</h3>
             <p>The exported file includes saved names, Azure DevOps emails, links, and preferences. Review it before sharing.</p>
@@ -475,10 +512,12 @@
   find('project-name').textContent = project;
   let busy = true;
   let editingTeam = false;
+  let confirmingReset = false;
   const meetingPanel = find('panel');
   let hoverTimer;
   function resetHover() {
     clearTimeout(hoverTimer);
+    if (!state.panelPinned && !meetingPanel.querySelector(':focus-visible')) showResources(false);
     meetingPanel.classList.remove('pointer-reveal');
   }
   meetingPanel.addEventListener('pointerenter', event => {
@@ -501,7 +540,10 @@
 
   function withTeamSettings(stored) {
     if (!stored) return defaultState;
-    return { ...stored, team: { ...defaultTeam, ...stored.team } };
+    // Versions before 0.14 only recorded dates with the timer or stats enabled.
+    const started = stored.turnStarted || stored.speakingSince;
+    const sessionDay = stored.sessionDay ?? (started ? localDay(new Date(started)) : null);
+    return { ...stored, sessionDay, team: { ...defaultTeam, ...stored.team } };
   }
 
   const timerEnabled = round => round.showTimer ?? round.team.timer.enabled;
@@ -514,14 +556,16 @@
   }
   lifetime.signal.addEventListener('abort', stopClock);
 
-  function renderClock(current) {
-    const visible = enabled && state.expanded && state.names.length > 0;
+  function renderClock(current, choosing) {
+    const visible = !choosing && enabled && state.expanded && state.names.length > 0;
     const on = visible && timerEnabled(state);
     const toggle = find('timer-toggle');
     toggle.hidden = !visible;
     toggle.disabled = busy;
     toggle.setAttribute('aria-pressed', String(on));
-    find('timer-label').textContent = on ? 'Hide timer' : 'Show timer';
+    toggle.title = on ? 'Hide timer' : 'Show timer';
+    toggle.setAttribute('aria-label', toggle.title);
+    find('timer-label').textContent = toggle.title;
     const clock = find('clock');
     const idleClock = find('idle-clock');
     clock.hidden = !on;
@@ -666,7 +710,8 @@
       button.setAttribute('aria-current', String(active));
       find('settings-' + button.dataset.section).hidden = !active;
     }
-    find('save-team').hidden = section === 'transfer';
+    find('save-team').hidden = section === 'transfer' || section === 'about';
+    find(section === 'about' ? 'settings-updates' : 'panel-updates').append(find('update-note'));
   }
 
   function openSettings(section = 'members') {
@@ -703,26 +748,34 @@
     const available = remaining();
     const current = currentSpeaker(state);
     const pinned = !!state.panelPinned;
+    const hasProgress = !!(state.picked.length || state.skipped?.length || state.deferred?.length);
+    const previous = hasProgress && state.sessionDay !== today && (available.length > 0 || !!current);
+    if (!hasProgress || !state.expanded || previous) confirmingReset = false;
+    const choosing = previous || confirmingReset;
     find('panel').classList.toggle('presentation-idle', !pinned && state.names.length > 0);
     find('pin-view').hidden = !state.names.length;
     find('pin-view').setAttribute('aria-pressed', String(pinned));
     find('pin-view').title = pinned ? 'Unpin panel' : 'Pin open';
     find('pin-view').disabled = busy;
-    renderClock(current);
+    renderClock(current, choosing);
     find('project-setup').hidden = enabled;
     find('open-settings').hidden = !enabled;
-    find('meeting').hidden = !enabled;
+    find('meeting').hidden = !enabled || choosing;
+    find('session-choice').hidden = !choosing;
+    find('new-session').disabled = find('resume').disabled = busy;
+    find('resume').textContent = previous ? 'Resume' : 'Cancel';
     find('enable').disabled = busy;
     meetingPanel.hidden = !state.expanded;
     if (!state.expanded) resetHover();
     find('launch').setAttribute('aria-expanded', String(state.expanded));
-    find('caption').textContent = !enabled ? 'Welcome' : current ? 'Your turn' : 'Speaker draw';
     let speakerLabel = state.names.length ? 'Ready to pop' : 'Add your team';
+    if (state.names.length && !available.length && !current) speakerLabel = 'All done!';
     if (state.lastSkip?.kind === 'deferred') speakerLabel = state.lastSkip.speaker + ' will come back later';
     if (state.lastSkip?.kind === 'skipped') speakerLabel = 'Skipped ' + state.lastSkip.speaker + ' for today';
-    find('speaker').textContent = !enabled ? 'Set up Popcorn' : current || speakerLabel;
+    const question = previous ? 'New standup?' : 'Start over?';
+    find('speaker').textContent = !enabled ? 'Set up Popcorn' : choosing ? question : current || speakerLabel;
     const reveal = find('reveal-layer').firstElementChild;
-    if (reveal && (!state.expanded || reveal.dataset.speaker !== current)) reveal.remove();
+    if (reveal && (choosing || !state.expanded || reveal.dataset.speaker !== current)) reveal.remove();
     const total = state.names.length;
     find('welcome').hidden = !!total;
     find('first-setup').hidden = !!total || playground;
@@ -737,19 +790,30 @@
     const finished = total > 0 && !available.length;
     const skipped = state.skipped?.length ?? 0;
     const count = available.length ? `${available.length} of ${total} left to draw` : 'Round complete';
-    find('count').textContent = skipped ? count + ' · ' + skipped + ' skipped' : count;
+    const progress = skipped ? count + ' · ' + skipped + ' skipped' : count;
+    find('count').textContent = progress;
     find('track').hidden = !total;
-    find('count').parentElement.hidden = !total;
+    find('count').hidden = !total;
+    if (choosing) {
+      find('session-info').textContent = previous ? progress
+        : 'Everyone goes back in the draw. Your team settings and saved stats stay the same.';
+      if (previous) {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        find('count').textContent = state.sessionDay === localDay(yesterday) ? 'Yesterday' : state.sessionDay || 'Saved session';
+      }
+    }
     find('fill').style.width = total ? `${100 * (state.picked.length + skipped) / total}%` : '0%';
     find('manual').hidden = !available.length;
     find('draw').hidden = !total;
-    find('draw').textContent = !finished ? 'Pop a name' : state.speakingSince ? 'Finish round' : 'Start new round';
+    find('draw').textContent = !finished ? 'Pop a name' : state.speakingSince ? 'Finish round' : 'New session';
     find('draw').disabled = busy;
     find('turn-actions').hidden = !current;
     find('skip-later').disabled = busy || !available.length;
     find('skip-round').disabled = busy;
-    find('reset').hidden = (!current && !state.lastSkip) || finished;
-    find('undo').disabled = busy || (!current && !state.lastSkip);
+    find('reset').hidden = !hasProgress || (finished && !state.speakingSince);
+    find('undo').hidden = !current && !state.lastSkip;
+    find('undo').disabled = busy;
     find('undo').textContent = state.lastSkip ? '↶ Undo skip' : '↶ Undo pick';
     find('reset').disabled = busy;
     find('launch').disabled = busy;
@@ -759,7 +823,7 @@
       new Option('Call on someone', ''),
       ...available.map(name => new Option(name, name))
     );
-    find('team').textContent = state.team.name;
+    find('team').textContent = state.team.name || 'Popcorn';
     find('save-team').disabled = busy;
     if (!editingTeam) {
       find('team-name').value = state.team.name;
@@ -775,6 +839,7 @@
     }
     const quickLinks = find('quick-links');
     quickLinks.hidden = !state.team.links.length;
+    find('toggle-resources').textContent = quickLinks.hidden ? 'Update cues' : 'Links & cues';
     quickLinks.replaceChildren(...state.team.links.map(({ label, url, newTab = externalLink(url) }) => quickLink(label, url, newTab)));
     const assignee = state.team.assignees.find(([name]) => name === current)?.[1];
     const speakerLinks = assignee && assignee.toLowerCase() !== '@me' ? state.team.links.flatMap(({ label, url, newTab, forSpeaker }) => {
@@ -854,7 +919,7 @@
       }
       const now = Date.now();
       return {
-        ...latest, picked: [...latest.picked, selected], betweenTurns: false, lastSkip: null,
+        ...latest, sessionDay: localDay(), picked: [...latest.picked, selected], betweenTurns: false, lastSkip: null,
         turnStarted: timerEnabled(latest) ? now : null,
         speakingTimes: finishTurn(latest, now), speakingSince: latest.team.trackTime ? now : null,
       };
@@ -874,16 +939,20 @@
   find('launch').addEventListener('click', toggle);
   find('close').addEventListener('click', toggle);
   panel.addEventListener('keydown', event => {
-    if (!playground && event.key === 'Escape' && state.expanded && !find('settings').open) {
+    if (event.key === 'Escape' && confirmingReset && !find('settings').open) {
+      event.stopPropagation();
+      find('resume').click();
+    } else if (!playground && event.key === 'Escape' && state.expanded && !find('settings').open) {
       event.stopPropagation();
       toggle();
     }
   });
-  function startRound() {
-    return update(latest => ({
-      ...latest, picked: [], skipped: [], deferred: [], betweenTurns: false, lastSkip: null,
+  async function startRound() {
+    showResources(false);
+    if (await update(latest => ({
+      ...latest, sessionDay: null, picked: [], skipped: [], deferred: [], betweenTurns: false, lastSkip: null,
       showTimer: null, turnStarted: null, speakingTimes: recentTurns(latest), speakingSince: null,
-    }));
+    }))) find('draw').focus();
   }
   find('timer-toggle').addEventListener('click', () => update(latest => {
     const showTimer = !timerEnabled(latest);
@@ -936,11 +1005,44 @@
       turnStarted: timerEnabled(latest) && latest.picked.length > 1 ? Date.now() : null,
     };
   }));
-  find('reset').addEventListener('click', startRound);
+  find('reset').addEventListener('click', () => {
+    confirmingReset = true;
+    render();
+    find('resume').focus();
+  });
+  find('new-session').addEventListener('click', startRound);
+  find('resume').addEventListener('click', async () => {
+    if (confirmingReset) {
+      confirmingReset = false;
+      render();
+      find('reset').focus();
+      return;
+    }
+    if (await update(latest => {
+      if (latest.sessionDay === localDay()) return latest;
+      const now = Date.now();
+      const active = currentSpeaker(latest);
+      return {
+        ...latest, sessionDay: localDay(),
+        turnStarted: active && timerEnabled(latest) ? now : null,
+        speakingSince: active && latest.team.trackTime ? now : null,
+      };
+    })) find('draw').focus();
+  });
   find('open-settings').addEventListener('click', () => openSettings());
   find('first-import').addEventListener('click', () => {
     showSettingsSection('transfer');
     find('file').click();
+  });
+  function showResources(open) {
+    find('resources').hidden = !open;
+    if (!open || !state.team.links.length) find('cues').open = open;
+    find('toggle-resources').setAttribute('aria-expanded', String(open));
+  }
+  find('toggle-resources').addEventListener('click', event => {
+    const open = find('resources').hidden;
+    showResources(open);
+    if (open && event.detail === 0) find('resources').querySelector('a, summary').focus();
   });
   find('edit-cues').addEventListener('click', () => openSettings('prompts'));
   find('settings-nav').addEventListener('click', event => {
@@ -951,6 +1053,7 @@
     find(id).addEventListener('click', () => find('settings').close());
   }
   find('settings').addEventListener('close', () => {
+    find('panel-updates').append(find('update-note'));
     editingTeam = false;
     find('names').value = '';
     find('bulk-members').open = false;
@@ -1190,12 +1293,14 @@
     editingTeam = false;
     find('settings').close();
     find('links-error').hidden = true;
+    showResources(false);
     for (const details of panel.querySelectorAll('details')) details.open = false;
     clearImport();
     render();
     (state.names.length ? find('draw') : find('open-settings')).focus();
     find('panel').scrollTop = 0;
   });
+  refreshCalendar();
   if (playground) {
     busy = false;
     render();

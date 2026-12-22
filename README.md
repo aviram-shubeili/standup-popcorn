@@ -18,10 +18,10 @@
 
 ## 🍿 A round with Team Orbit
 
-| **Draw a speaker** | **Keep the conversation moving** | **Hand off to a teammate** |
+| **Draw a speaker** | **Open a board** | **Come back tomorrow** |
 | :--- | :--- | :--- |
-| <img src="media/draw.png" alt="Orbit’s speaker draw with four people left and links to two boards" width="270"> | <img src="media/cues.png" alt="Morgan’s turn with the team’s custom update cues expanded" width="270"> | <img src="media/share.png" alt="The Share team setup panel with Export JSON and Import JSON buttons" width="270"> |
-| Click **Pop a name**. The draw stays with you when you switch from the backlog to the dashboard. | Someone leaving early? Choose them from **Call on someone** just below the draw button. Open **Update cues** for your team’s prompts. | Export the roster, links, and cues. A backup facilitator can import them and start a fresh round. |
+| <img src="media/draw.png" alt="Morgan’s turn with a countdown and four people left" width="270"> | <img src="media/cues.png" alt="Links and cues expanded with two team boards" width="270"> | <img src="media/session.png" alt="Yesterday’s session with the option to start fresh or resume" width="270"> |
+| Click **Pop a name** or choose someone from **Call on someone**. | Open the speaker’s filtered backlog or use **Links & cues** to switch boards. Popcorn remembers whose turn it is. | Choose **Start new session** to put everyone back in the draw or **Resume** to pick up where you left off. |
 
 The demo and screenshots use fictional team and work item data.
 
@@ -47,8 +47,9 @@ The demo and screenshots use fictional team and work item data.
 - **Pop a name** draws from the remaining speakers. Filter the board by assignee using Azure DevOps.
 - **Undo pick** puts the most recent speaker back in the draw.
 - **Call on someone** gives the speaker you choose the same celebration as a random pick.
-- **Restart** beside Undo clears the current round. Edit the roster in **Team settings**.
-- **Start new round** appears after the last pick.
+- **New session** clears picks and skips and restores the team’s timer preference. Mid-round, Popcorn asks you to confirm. Your roster, links and saved speaking stats stay in place.
+
+Popcorn remembers your place across tabs and reloads. When you return on a later day with a session still in progress, choose **Start new session** or **Resume**. Resuming keeps the picks and skips and restarts the current speaker’s timer. Popcorn uses your computer’s local date.
 
 ### Make it yours
 
@@ -56,11 +57,11 @@ The demo and screenshots use fictional team and work item data.
 
 **Two ways to skip.** **Come back later** puts the speaker behind everyone still waiting for a turn. **Skip today** holds them out until the next round. **Undo skip** restores the previous speaker before the next pick.
 
-**Speaker links.** Under **Team settings → Team members**, enter the optional Azure DevOps email next to each speaker name. You can also paste a backlog URL filtered to one person to capture their email. In **Quick links**, enable **Show a link filtered to the speaker** for a compatible Azure DevOps backlog URL. Popcorn shows the shortcut for speakers with a configured assignee. Regular team links remain available for everyone. Team JSON includes these mappings.
+**Speaker links.** Under **Team settings → Team members**, enter the optional Azure DevOps email next to each speaker name. You can also paste a backlog URL filtered to one person to capture their email. In **Quick links**, enable **Show a link filtered to the speaker** for a compatible Azure DevOps backlog URL. Popcorn shows the shortcut for speakers with a configured assignee. Open **Links & cues** for the full set of team links. Team JSON includes these mappings.
 
-**Speaking time.** Opt in under **Team settings** to see average turn lengths and sample counts for the last seven days. A turn is measured from the pick to the next pick or **Finish round**. Skipped turns and turns over 15 minutes are excluded. The history stays in that browser and is excluded from shared JSON.
+**Speaking time.** Opt in under **Team settings → Timer & stats** to see average turn lengths and sample counts for the last seven days. A turn is measured from the pick to the next pick or **Finish round**. Skipped turns and turns over 15 minutes are excluded. The history stays in that browser and is excluded from shared JSON.
 
-**Optional speaker timer.** Click **Show timer** under the speaker’s name to try it for one round. Each random or manual pick starts a fresh countdown. At zero, “🍿 Leave some popcorn for others!” pops up for four seconds. The facilitator chooses when to move on. **Hide timer** stops the timer and reminders for this round.
+**Optional speaker timer.** Click **Show timer** beside the speaker’s name to try it for one round. Each random or manual pick starts a fresh countdown. At zero, “🍿 Leave some popcorn for others!” pops up for four seconds. The facilitator chooses when to move on. Click the countdown to hide it and silence reminders for this round.
 
 The timer starts off by default. In **Team settings**, set **Seconds per speaker** (90 by default) and check **Show timer by default** to enable it for future rounds. The team JSON includes these preferences. Older files work with the timer off.
 
@@ -68,7 +69,7 @@ In **Team settings**, enter your team name. Open a board with your usual filters
 
 Links outside `dev.azure.com` open in a new tab by default. Change **Open in a new tab** on any link. The ↗ marks links that open a new tab. Popcorn stays on Azure DevOps, so you can check a document and return to the same round.
 
-In **Update cues**, choose **Edit cues**, enter one prompt per line, and click **Save team settings**.
+In **Team settings → Update cues**, enter one prompt per line, and click **Save team settings**.
 
 ### Share a team setup
 
@@ -82,7 +83,7 @@ On the other machine, select **Import JSON**, review the preview, and choose **R
 
 Popcorn checks the latest public GitHub release at most once a day when you open the panel. The check sends no team settings or project URL. Starting with v0.10.0, click **Download Popcorn** in the update notice to start the versioned ZIP download and open the illustrated guide. On earlier versions, use the [web update guide](https://aviram-shubeili.github.io/standup-popcorn/update.html).
 
-To check immediately, open Popcorn and click **Check for updates** below the installed version. The Website and GitHub links open in a new tab.
+To check immediately, choose **Team settings → About & updates → Check for updates**. The Website and GitHub links open in a new tab.
 
 1. Extract the ZIP. Copy the contents into the **original Popcorn folder**, replacing the existing files. Keep `manifest.json` at the top level. For a Git clone, run `git pull --ff-only` instead.
 2. Click **Reload** on the Popcorn card in `chrome://extensions` or `edge://extensions`.
