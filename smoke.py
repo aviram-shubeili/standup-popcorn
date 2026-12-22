@@ -119,6 +119,12 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         page.locator('#file').set_input_files(dict(name='team.json', mimeType='application/json',
                                                    buffer=json.dumps(example).encode()))
         expect(page.locator('#review-text')).to_contain_text('Alex, Sam')
+        expect(page.locator('#review-text')).to_contain_text('Speaker’s work in this tab')
+        expect(page.locator('#review-text')).to_contain_text('alex@example.org')
+        sprint, notes_link = example['team']['links']
+        assert sprint['forSpeaker'] and not sprint['newTab']
+        assert example['team']['afterPop']['linkId'] == sprint['id']
+        assert not notes_link['forSpeaker'] and notes_link['newTab']
         page.locator('#back').click()
         page.locator('#tour').click()
         expect(page.locator('.member-name')).to_have_value('')
@@ -232,7 +238,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         assignee.fill('@me')
         page.locator('#save-team').click()
         expect(page.locator('#members-error')).to_be_visible()
-        assignee.fill('https://dev.azure.com/example/One/_sprints?System.AssignedTo=alex%40example.org')
+        assignee.fill('https://dev.azure.com/example/One/_sprints?System.AssignedTo=Alex.Smith%40Example.org')
         page.locator('#save-team').click()
         page.locator('#manual').select_option('Alex')
         speaker_link = page.locator('#speaker-links a')
@@ -241,7 +247,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         expect(page.locator('#check-now')).to_be_hidden()
         assert page.locator('#panel').bounding_box()['height'] < 300
         filtered = parse_qs(urlparse(speaker_link.get_attribute('href')).query)
-        assert filtered == {'view': ['backlog'], 'System.AssignedTo': ['alex@example.org']}
+        assert filtered == {'view': ['backlog'], 'System.AssignedTo': ['Alex.Smith@Example.org']}
         page.locator('#timer-toggle').click()
         page.locator('#pin-view').click()
         page.mouse.move(0, 0)
