@@ -312,6 +312,14 @@
     #edit-cues { margin-bottom: 10px; }
     #welcome { text-align: center; margin: 0 0 12px; }
     #transfer p { font-size: 13px; overflow-wrap: anywhere; }
+    #update-badge { padding: 3px 8px; border-radius: 20px; background: var(--gold); color: var(--ink);
+      font: bold 12px/1.4 "Segoe UI", system-ui, sans-serif; }
+    #panel-updates { position: sticky; bottom: 0; }
+    #panel-updates #update-note { border: 0; border-top: 1px solid #d9a13a; border-radius: 0;
+      padding: 0; background: var(--gold); font-size: 13px; }
+    #panel-updates #update-link { padding: 7px; color: var(--ink); }
+    #panel-updates #update-link:focus-visible { outline-offset: -4px; }
+    #panel-updates #update-note small { display: none; }
     #update-note { border: 1px dashed #ad7127; border-radius: 12px; background: #ffe6a5; padding: 10px; text-align: center; }
     #update-link { display: block; font-weight: 750; color: var(--teal); }
     #update-note small { display: block; margin-top: 3px; }
@@ -410,16 +418,16 @@
               <button id="reset">New session</button>
             </div>
           </div>
-          <div id="panel-updates">
-            <div id="update-note" hidden>
-              <a id="update-link" href="https://github.com/aviram-shubeili/standup-popcorn/releases/latest" target="_blank" rel="noopener noreferrer"></a>
-              <small>Downloads the ZIP and opens the update guide.</small>
-            </div>
-          </div>
           <p class="error" id="error" role="alert" hidden></p>
         </div>
+        <div id="panel-updates">
+          <div id="update-note" hidden>
+            <a id="update-link" href="https://github.com/aviram-shubeili/standup-popcorn/releases/latest" target="_blank" rel="noopener noreferrer"></a>
+            <small>Downloads the ZIP and opens the update guide.</small>
+          </div>
+        </div>
       </section>
-      <button class="launch" id="launch" aria-controls="panel" aria-expanded="false">${bucket} Popcorn</button>
+      <button class="launch" id="launch" aria-controls="panel" aria-expanded="false">${bucket} Popcorn <span id="update-badge" hidden>Update</span></button>
     </div>
     <dialog id="settings" aria-labelledby="settings-title">
       <header class="settings-header">
@@ -1651,6 +1659,7 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
     find('update-link').removeEventListener('click', openGuide);
     find('update-note').querySelector('small').textContent = 'Open the release page to download the ZIP.';
     find('update-link').textContent = 'View latest release ↗';
+    find('update-link').removeAttribute('title');
   });
   async function checkUpdates(manual) {
     const button = find('check-now');
@@ -1662,24 +1671,31 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
       const version = await chrome.runtime.sendMessage(manual ? 'check-now' : 'check-update');
       if (version !== null && typeof version !== 'string') throw new Error('Check failed');
       find('update-note').hidden = !version;
+      find('update-badge').hidden = !version;
       if (manual) status.textContent = version
         ? `v${installedVersion} → v${version} available above.`
         : `✓ Popcorn v${installedVersion} is up to date.`;
       if (!version) return;
       const link = find('update-link');
       link.textContent = '↓ Download Popcorn v' + version;
+      link.title = 'Update available. Download the ZIP and open the update guide.';
     } catch {
       if (manual) status.textContent = 'Couldn’t check GitHub. Try again later.';
     } finally {
       button.disabled = false;
     }
   }
+  function checkVisibleProject() {
+    if (enabled && !document.hidden) checkUpdates(false);
+  }
+  document.addEventListener('visibilitychange', checkVisibleProject, { signal: lifetime.signal });
   find('launch').addEventListener('click', () => checkUpdates(false));
   find('check-now').addEventListener('click', () => checkUpdates(true));
   render();
   chrome.storage.local.get(storageKey).then(stored => {
     enabled = !!stored[storageKey];
     state = withTeamSettings(stored[storageKey]);
+    checkVisibleProject();
   }).catch(() => showError('Popcorn storage is unavailable. Reload this page.')).finally(() => {
     busy = false;
     render();
