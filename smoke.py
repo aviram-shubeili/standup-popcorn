@@ -14,7 +14,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         archive.extractall(extension)
     browser = playwright.chromium.launch_persistent_context(
         Path(folder) / 'profile', channel='chromium',
-        args=[f'--disable-extensions-except={extension}', f'--load-extension={extension}'],
+        args=['--disable-gpu', f'--disable-extensions-except={extension}', f'--load-extension={extension}'],
     )
     try:
         browser.route('https://dev.azure.com/**', lambda route: route.fulfill(
@@ -55,11 +55,17 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         expect(page.locator('#settings')).to_be_visible()
         with page.expect_file_chooser():
             page.locator('#first-import').click()
-        page.locator('#settings-nav [data-section="members"]').click()
+        page.locator('#back').click()
+        page.locator('#tour').click()
+        page.locator('#save-team').click()
+        expect(page.locator('#members-error')).to_be_visible()
         page.locator('#bulk-members summary').click()
         page.locator('#names').fill('Alex\nJamie')
         page.locator('#add-names').click()
         page.locator('#save-team').click()
+        for section in ['links', 'after-pop', 'timing', 'prompts']:
+            expect(page.locator('#settings-' + section)).to_be_visible()
+            page.locator('#save-team').click()
         page.locator('#speaker').hover()
         page.locator('#pin-view').click()
         expect(page.locator('#pin-view')).to_have_attribute('aria-pressed', 'true')
@@ -92,6 +98,17 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         page.locator('#launch').click()
         expect(page.locator('#project-name')).to_have_text('example/Two')
         page.locator('#enable').click()
+        page.locator('#from-agent').click()
+        browser.grant_permissions(['clipboard-write'], origin='https://dev.azure.com')
+        page.locator('#copy').click()
+        expect(page.locator('#copy-status')).to_contain_text('Copied')
+        prompt = page.locator('#prompt').input_value()
+        example, _ = json.JSONDecoder().raw_decode(prompt[prompt.index('{'):])
+        page.locator('#file').set_input_files(dict(name='team.json', mimeType='application/json',
+                                                   buffer=json.dumps(example).encode()))
+        expect(page.locator('#review-text')).to_contain_text('Alex, Sam')
+        page.locator('#back').click()
+        page.locator('#tour').click()
         expect(page.locator('.member-name')).to_have_value('')
         page.keyboard.press('Escape')
         expect(page.locator('#settings')).to_be_hidden()
