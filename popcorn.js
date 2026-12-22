@@ -18,7 +18,7 @@
   }
   const storageKey = 'project:' + project.toLowerCase();
   const defaultTimer = { enabled: false, seconds: 90 };
-  const defaultTeam = { name: '', links: [], timer: defaultTimer };
+  const defaultTeam = { name: '', links: [], timer: defaultTimer, trackTime: false, assignees: [] };
   const defaultState = { names: [], picked: [], expanded: false, team: defaultTeam };
   const demoState = { ...defaultState, expanded: true, names: ['Alex', 'Jamie', 'Sam', 'Morgan'] };
   const host = document.createElement('standup-popcorn');
@@ -98,7 +98,19 @@
     #timer-options label { display: flex; align-items: center; gap: 7px; margin: 0; }
     #timer-options input { margin: 0; width: 72px; }
     #timer-options #timer-default { width: 16px; height: 16px; accent-color: var(--teal); }
-    #timer-options label + label { margin-top: 8px; justify-content: space-between; }
+    #timer-options label + label { margin-top: 8px; }
+    #timer-options label:has(#timer-seconds) { justify-content: space-between; }
+    #timer-options #track-time { width: 16px; height: 16px; accent-color: var(--teal); }
+    #view-mode { width: 100%; color: var(--teal); font-size: 12px; padding: 7px; }
+    #panel.compact :is(#timer-toggle, #manual, #track, #quick-links, #cues, #settings, #transfer, #about, #update-note, #stats, #reset, #count) { display: none; }
+    #panel.compact .stage { padding-top: 13px; }
+    #panel.compact .stage .bucket { font-size: 36px; }
+    #turn-actions { display: flex; justify-content: center; gap: 5px; margin: 5px 0; }
+    #turn-actions button, #reset, #undo { color: var(--teal); font-size: 12px; }
+    #stats ul { margin: 0 0 8px; padding-left: 20px; }
+    #stats p, #assignee-options p { color: #695d4c; font-size: 12px; }
+    #assignee-options { margin-bottom: 10px; }
+    #speaker-links { justify-content: center; padding: 5px 0; }
     #nudge { position: fixed; bottom: 14%; left: 50%; transform: translateX(-50%); width: max-content;
       max-width: 90vw; z-index: 101; pointer-events: none; }
     #nudge strong { display: block; background: var(--gold); border: 2px solid var(--ink); border-radius: 18px;
@@ -209,10 +221,20 @@
           <div id="meeting" hidden>
           <p id="welcome" hidden>Enter your teammates below. Popcorn picks each person once per round.</p>
           <button class="primary" id="draw">Pop a name</button>
+          <div id="turn-actions">
+            <button id="skip-later" type="button">Come back later</button>
+            <button id="skip-round" type="button">Skip today</button>
+          </div>
+          <nav class="links" id="speaker-links" aria-label="Links for the current speaker" hidden></nav>
           <select id="manual" aria-label="Call on someone"></select>
           <div class="progress"><span id="count"></span><button id="undo">↶ Undo pick</button><button id="reset" aria-label="Restart round">Restart</button></div>
           <div id="track" aria-hidden="true"><span id="fill"></span></div>
           <nav class="links" id="quick-links" aria-label="Team links" hidden></nav>
+          <details id="stats" hidden>
+            <summary>Speaking time · Last 7 days</summary>
+            <p>Average time from drawing a name to moving on. Turns over 15 minutes are ignored. Stored in this browser.</p>
+            <ul id="stats-list"></ul>
+          </details>
           <details id="cues">
             <summary>Update cues</summary>
             <div id="cue-list"></div>
@@ -231,6 +253,7 @@
               <div id="timer-options">
                 <label><input id="timer-default" type="checkbox">Show timer by default</label>
                 <label>Seconds per speaker<input id="timer-seconds" type="number" min="5" max="3600" required></label>
+                <label><input id="track-time" type="checkbox">Keep 7 days of speaking-time stats</label>
               </div>
               <div id="team-extras">
                 <label for="team-name">Team name</label>
@@ -242,6 +265,13 @@
                   <button type="button" id="current-link">+ Use this page</button>
                 </div>
                 <p class="error" id="links-error" role="alert" hidden></p>
+                <details id="assignee-options">
+                  <summary>Azure DevOps assignee values</summary>
+                  <p>By default, speaker links use the roster name. If a view uses a different Assigned To value, enter one override per line, such as Alex = Alex Example.</p>
+                  <label for="assignees">Assignee overrides</label>
+                  <textarea id="assignees" rows="2" maxlength="4000"></textarea>
+                  <p class="error" id="assignees-error" role="alert" hidden>Use one unique roster name and an assignee value per line, separated by =.</p>
+                </details>
               </div>
               <button class="save" id="save-team" type="submit">Save team settings</button>
             </form>
@@ -262,6 +292,7 @@
             </div>
             <p id="transfer-status" role="status"></p>
           </details>
+          <button id="view-mode" type="button"></button>
           </div>
           <div id="update-note" hidden>
             <a id="update-link" href="https://github.com/aviram-shubeili/standup-popcorn/releases/latest" target="_blank" rel="noopener noreferrer"></a>
@@ -318,7 +349,7 @@
   lifetime.signal.addEventListener('abort', stopClock);
 
   function renderClock(current) {
-    const visible = enabled && state.expanded && state.names.length > 0;
+    const visible = enabled && state.expanded && state.names.length > 0 && !state.compact;
     const on = visible && timerEnabled(state);
     const toggle = find('timer-toggle');
     toggle.hidden = !visible;
@@ -347,8 +378,46 @@
     refresh(true);
   }
 
-  function remaining() {
-    return state.names.filter(name => !state.picked.includes(name));
+  function currentSpeaker(round) {
+    return round.betweenTurns ? undefined : round.picked.at(-1);
+  }
+
+  function remaining(round = state) {
+    const available = round.names.filter(name => !round.picked.includes(name) && !round.skipped?.includes(name));
+    const deferred = (round.deferred ?? []).filter(name => available.includes(name));
+    return [...available.filter(name => !deferred.includes(name)), ...deferred];
+  }
+
+  const statsWindow = 7 * 24 * 60 * 60 * 1000;
+  function recentTurns(round, now = Date.now()) {
+    return (round.speakingTimes ?? []).filter(turn => turn.at > now - statsWindow);
+  }
+
+  function finishTurn(round, now) {
+    const history = recentTurns(round, now);
+    const name = currentSpeaker(round);
+    const ms = now - round.speakingSince;
+    if (round.team.trackTime && name && round.speakingSince && ms > 0 && ms <= 15 * 60 * 1000) {
+      history.push({ name, ms, at: now });
+    }
+    return history;
+  }
+
+  function renderStats() {
+    find('stats').hidden = !state.team.trackTime;
+    if (!state.team.trackTime) return;
+    const turns = recentTurns(state);
+    const rows = state.names.flatMap(name => {
+      const samples = turns.filter(turn => turn.name === name);
+      if (!samples.length) return [];
+      const average = Math.round(samples.reduce((sum, turn) => sum + turn.ms, 0) / samples.length / 1000);
+      return [name + ' · ' + average + 's avg · ' + samples.length + (samples.length === 1 ? ' turn' : ' turns')];
+    });
+    find('stats-list').replaceChildren(...(rows.length ? rows : ['No completed turns yet.']).map(text => {
+      const row = document.createElement('li');
+      row.textContent = text;
+      return row;
+    }));
   }
 
   function externalLink(address) {
@@ -356,7 +425,7 @@
     return !!url && url.origin !== 'https://dev.azure.com';
   }
 
-  function linkRow({ label = '', url = '', newTab = externalLink(url) } = {}) {
+  function linkRow({ label = '', url = '', newTab = externalLink(url), forSpeaker = false } = {}) {
     const row = document.createElement('div');
     row.className = 'link-row';
     row.innerHTML = `
@@ -365,12 +434,15 @@
         <button type="button" class="remove" aria-label="Remove link">×</button>
       </div>
       <label>URL<input class="link-url" type="url" placeholder="https://…"></label>
-      <label class="tab-option"><input class="link-tab" type="checkbox">Open in a new tab ↗</label>`;
+      <label class="tab-option"><input class="link-tab" type="checkbox">Open in a new tab ↗</label>
+      <label class="tab-option"><input class="link-speaker" type="checkbox">Show a link filtered to the speaker</label>`;
     row.querySelector('.link-label').value = label;
     const address = row.querySelector('.link-url');
     const tab = row.querySelector('.link-tab');
+    const speaker = row.querySelector('.link-speaker');
     address.value = url;
     tab.checked = newTab;
+    speaker.checked = forSpeaker;
     let auto = newTab === externalLink(url);
     tab.addEventListener('change', () => { auto = false; });
     address.addEventListener('input', () => {
@@ -385,9 +457,27 @@
     return row;
   }
 
+  function quickLink(label, url, newTab) {
+    const link = document.createElement('a');
+    link.textContent = label;
+    link.href = url;
+    if (newTab) {
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.title = 'Opens in a new tab';
+      link.setAttribute('aria-label', label + ' (opens in a new tab)');
+    }
+    return link;
+  }
+
   function render() {
     const available = remaining();
-    const current = state.picked.at(-1);
+    const current = currentSpeaker(state);
+    const compact = !!state.compact && state.names.length > 0;
+    find('panel').classList.toggle('compact', compact);
+    find('view-mode').hidden = !state.names.length;
+    find('view-mode').textContent = compact ? 'Show full view' : 'Use compact view';
+    find('view-mode').disabled = busy;
     renderClock(current);
     find('project-setup').hidden = enabled;
     find('meeting').hidden = !enabled;
@@ -411,17 +501,23 @@
       return prompt;
     }));
     const finished = total > 0 && !available.length;
-    find('count').textContent = available.length ? `${available.length} of ${total} left to draw` : 'Everyone picked';
+    const skipped = state.skipped?.length ?? 0;
+    const count = available.length ? `${available.length} of ${total} left to draw` : 'Round complete';
+    find('count').textContent = skipped ? count + ' · ' + skipped + ' skipped' : count;
     find('track').hidden = !total;
     find('count').parentElement.hidden = !total;
-    find('fill').style.width = total ? `${100 * state.picked.length / total}%` : '0%';
+    find('fill').style.width = total ? `${100 * (state.picked.length + skipped) / total}%` : '0%';
     find('manual').hidden = !available.length;
     find('draw').hidden = !total;
-    find('draw').textContent = finished ? 'Start new round' : 'Pop a name';
+    find('draw').textContent = !finished ? 'Pop a name' : state.speakingSince ? 'Finish round' : 'Start new round';
     find('draw').disabled = busy;
-    find('reset').hidden = !current || finished;
-    find('undo').disabled = busy || !current;
-    find('reset').disabled = busy || !current;
+    find('turn-actions').hidden = !current;
+    find('skip-later').disabled = busy || !available.length;
+    find('skip-round').disabled = busy;
+    find('reset').hidden = (!current && !state.lastSkip) || finished;
+    find('undo').disabled = busy || (!current && !state.lastSkip);
+    find('undo').textContent = state.lastSkip ? '↶ Undo skip' : '↶ Undo pick';
+    find('reset').disabled = busy;
     find('launch').disabled = busy;
     find('close').disabled = busy;
     find('manual').disabled = busy || !available.length;
@@ -436,22 +532,24 @@
       find('team-name').value = state.team.name;
       find('timer-default').checked = state.team.timer.enabled;
       find('timer-seconds').value = state.team.timer.seconds;
+      find('track-time').checked = state.team.trackTime;
+      find('assignees').value = state.team.assignees.map(([name, value]) => name + ' = ' + value).join('\n');
       find('team-links').replaceChildren(...state.team.links.map(linkRow));
     }
     const quickLinks = find('quick-links');
     quickLinks.hidden = !state.team.links.length;
-    quickLinks.replaceChildren(...state.team.links.map(({ label, url, newTab = externalLink(url) }) => {
-      const link = document.createElement('a');
-      link.textContent = label;
-      link.href = url;
-      if (newTab) {
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.title = 'Opens in a new tab';
-        link.setAttribute('aria-label', label + ' (opens in a new tab)');
-      }
-      return link;
-    }));
+    quickLinks.replaceChildren(...state.team.links.map(({ label, url, newTab = externalLink(url) }) => quickLink(label, url, newTab)));
+    const assignee = state.team.assignees.find(([name]) => name === current)?.[1] ?? current;
+    const speakerLinks = current ? state.team.links.flatMap(({ label, url, newTab, forSpeaker }) => {
+      if (!forSpeaker) return [];
+      const filtered = teamUrl(url);
+      if (filtered?.origin !== 'https://dev.azure.com') return [];
+      filtered.searchParams.set('System.AssignedTo', assignee);
+      return [quickLink(label + ' · ' + current, filtered.href, newTab)];
+    }) : [];
+    find('speaker-links').hidden = !speakerLinks.length;
+    find('speaker-links').replaceChildren(...speakerLinks);
+    renderStats();
   }
 
   function showError(message) {
@@ -508,13 +606,19 @@
   async function pick(name) {
     let selected = '';
     if (await update(latest => {
-      const available = latest.names.filter(person => !latest.picked.includes(person));
-      selected = name || available[Math.floor(Math.random() * available.length)];
+      const available = remaining(latest);
+      const fresh = available.filter(person => !latest.deferred?.includes(person));
+      selected = name || (fresh.length ? fresh[Math.floor(Math.random() * fresh.length)] : available[0]);
       if (!available.includes(selected)) {
         selected = '';
         return latest;
       }
-      return { ...latest, picked: [...latest.picked, selected], turnStarted: timerEnabled(latest) ? Date.now() : null };
+      const now = Date.now();
+      return {
+        ...latest, picked: [...latest.picked, selected], betweenTurns: false, lastSkip: null,
+        turnStarted: timerEnabled(latest) ? now : null,
+        speakingTimes: finishTurn(latest, now), speakingSince: latest.team.trackTime ? now : null,
+      };
     }) && selected && state.picked.at(-1) === selected) revealSpeaker(selected);
   }
 
@@ -537,24 +641,60 @@
     }
   });
   function startRound() {
-    return update(latest => ({ ...latest, picked: [], showTimer: null, turnStarted: null }));
+    return update(latest => ({
+      ...latest, picked: [], skipped: [], deferred: [], betweenTurns: false, lastSkip: null,
+      showTimer: null, turnStarted: null, speakingTimes: recentTurns(latest), speakingSince: null,
+    }));
   }
   find('timer-toggle').addEventListener('click', () => update(latest => {
     const showTimer = !timerEnabled(latest);
-    return { ...latest, showTimer, turnStarted: showTimer && latest.picked.length ? Date.now() : null };
+    return { ...latest, showTimer, turnStarted: showTimer && currentSpeaker(latest) ? Date.now() : null };
   }));
+  find('view-mode').addEventListener('click', () => update(latest => ({ ...latest, compact: !latest.compact })));
 
   find('draw').addEventListener('click', () => {
     if (remaining().length) pick();
+    else if (state.speakingSince) update(latest => {
+      if (remaining(latest).length || !currentSpeaker(latest)) return latest;
+      return {
+        ...latest, betweenTurns: true, speakingTimes: finishTurn(latest, Date.now()),
+        turnStarted: null, speakingSince: null,
+      };
+    });
     else startRound();
   });
   find('manual').addEventListener('change', event => {
     if (event.target.value) pick(event.target.value);
   });
-  find('undo').addEventListener('click', () => update(latest => ({
-    ...latest, picked: latest.picked.slice(0, -1),
-    turnStarted: timerEnabled(latest) && latest.picked.length > 1 ? Date.now() : null,
-  })));
+  async function skipSpeaker(kind) {
+    if (await update(latest => {
+      const speaker = currentSpeaker(latest);
+      if (!speaker || (kind === 'deferred' && !remaining(latest).length)) return latest;
+      return {
+        ...latest, picked: latest.picked.slice(0, -1), betweenTurns: true,
+        [kind]: [...(latest[kind] ?? []).filter(name => name !== speaker), speaker], lastSkip: { kind, speaker },
+        turnStarted: null, speakingSince: null,
+      };
+    })) find('draw').focus();
+  }
+  find('skip-later').addEventListener('click', () => skipSpeaker('deferred'));
+  find('skip-round').addEventListener('click', () => skipSpeaker('skipped'));
+  find('undo').addEventListener('click', () => update(latest => {
+    const skip = latest.lastSkip;
+    if (skip) {
+      const now = Date.now();
+      return {
+        ...latest, picked: [...latest.picked, skip.speaker], betweenTurns: false, lastSkip: null,
+        [skip.kind]: latest[skip.kind].filter(name => name !== skip.speaker),
+        turnStarted: timerEnabled(latest) ? now : null, speakingSince: latest.team.trackTime ? now : null,
+      };
+    }
+    if (!currentSpeaker(latest)) return latest;
+    return {
+      ...latest, picked: latest.picked.slice(0, -1), speakingSince: null,
+      turnStarted: timerEnabled(latest) && latest.picked.length > 1 ? Date.now() : null,
+    };
+  }));
   find('reset').addEventListener('click', startRound);
   find('edit-cues').addEventListener('click', () => {
     find('cue-list').hidden = true;
@@ -586,6 +726,7 @@
   find('team-form').addEventListener('input', () => {
     editingTeam = true;
     find('links-error').hidden = true;
+    find('assignees-error').hidden = true;
   });
   find('team-form').addEventListener('submit', async event => {
     event.preventDefault();
@@ -609,17 +750,44 @@
         row.querySelector(!label ? '.link-label' : '.link-url').focus();
         return;
       }
-      links.push({ label, url: url.href, newTab: row.querySelector('.link-tab').checked });
+      const forSpeaker = row.querySelector('.link-speaker').checked;
+      if (forSpeaker && url.origin !== 'https://dev.azure.com') {
+        const error = find('links-error');
+        error.textContent = 'Speaker filters require a dev.azure.com link.';
+        error.hidden = false;
+        row.querySelector('.link-url').focus();
+        return;
+      }
+      links.push({ label, url: url.href, newTab: row.querySelector('.link-tab').checked, forSpeaker });
     }
+    const assignees = find('assignees').value.trim().split(/\r?\n/).filter(line => line.trim()).map(line => {
+      const separator = line.indexOf('=');
+      if (separator < 0) return [];
+      return [line.slice(0, separator).trim(), line.slice(separator + 1).trim()];
+    });
+    if (!validAssignees(assignees, names)) {
+      find('assignees-error').hidden = false;
+      find('assignee-options').open = true;
+      find('assignees').focus();
+      return;
+    }
+    const trackTime = find('track-time').checked;
     const timer = { enabled: find('timer-default').checked, seconds: find('timer-seconds').valueAsNumber };
     if (await update(latest => {
       const picked = latest.picked.filter(person => names.includes(person));
       const changed = timer.enabled !== latest.team.timer.enabled;
       const showTimer = changed ? null : latest.showTimer;
       const restart = changed || timer.seconds !== latest.team.timer.seconds || picked.at(-1) !== latest.picked.at(-1);
-      const turnStarted = !picked.length || !(showTimer ?? timer.enabled) ? null
+      const turnStarted = latest.betweenTurns || !picked.length || !(showTimer ?? timer.enabled) ? null
         : restart ? Date.now() : latest.turnStarted;
-      return { ...latest, names, picked, team: { name, links, timer }, showTimer, turnStarted };
+      const lastSkip = names.includes(latest.lastSkip?.speaker) ? latest.lastSkip : null;
+      return {
+        ...latest, names, picked, lastSkip, team: { name, links, timer, trackTime, assignees }, showTimer, turnStarted,
+        skipped: (latest.skipped ?? []).filter(person => names.includes(person)),
+        deferred: (latest.deferred ?? []).filter(person => names.includes(person)),
+        speakingTimes: trackTime ? recentTurns(latest) : [],
+        speakingSince: trackTime && picked.at(-1) === currentSpeaker(latest) ? latest.speakingSince : null,
+      };
     })) {
       editingTeam = false;
       find('links-error').hidden = true;
@@ -631,6 +799,15 @@
   function teamUrl(address) {
     const url = URL.parse(address);
     return url?.protocol === 'https:' && !url.username && !url.password ? url : null;
+  }
+
+  function validAssignees(assignees, names) {
+    return Array.isArray(assignees) && assignees.every(entry =>
+      Array.isArray(entry) && entry.length === 2 && names.includes(entry[0]) &&
+      typeof entry[1] === 'string' && entry[1].trim() && !/[\r\n]/.test(entry[1]) &&
+      !entry[0].includes('=')
+    ) && new Set(assignees.map(([name]) => name)).size === assignees.length &&
+      assignees.map(entry => entry.join(' = ')).join('\n').length <= 4000;
   }
 
   function parseSetup(text) {
@@ -653,16 +830,22 @@
       const url = typeof link?.url === 'string' && teamUrl(link.url);
       if (!nonempty(link?.label) || !url) throw new Error('Each link needs a name and an HTTPS URL.');
       if (link.newTab !== undefined && typeof link.newTab !== 'boolean') throw new Error('Invalid link tab setting.');
-      return { label: link.label.trim(), url: url.href, newTab: link.newTab ?? externalLink(url.href) };
+      if (link.forSpeaker !== undefined && (typeof link.forSpeaker !== 'boolean' ||
+          (link.forSpeaker && url.origin !== 'https://dev.azure.com'))) throw new Error('Invalid speaker link.');
+      return { label: link.label.trim(), url: url.href, newTab: link.newTab ?? externalLink(url.href), forSpeaker: link.forSpeaker ?? false };
     });
     const timer = team.timer === undefined ? defaultTimer : team.timer;
     if (typeof timer?.enabled !== 'boolean' || !Number.isInteger(timer.seconds) ||
         timer.seconds < 5 || timer.seconds > 3600) {
       throw new Error('Check the timer setting. Use 5 to 3600 whole seconds.');
     }
+    const roster = names.map(name => name.trim());
+    const assignees = team.assignees ?? [];
+    const trackTime = team.trackTime ?? false;
+    if (!validAssignees(assignees, roster) || typeof trackTime !== 'boolean') throw new Error('Invalid team preferences.');
     return {
-      team: { name: team.name.trim(), links, timer: { enabled: timer.enabled, seconds: timer.seconds } },
-      names: names.map(name => name.trim()), cues,
+      team: { name: team.name.trim(), links, timer: { enabled: timer.enabled, seconds: timer.seconds }, trackTime, assignees },
+      names: roster, cues,
     };
   }
 
@@ -718,7 +901,10 @@
   });
   find('apply').addEventListener('click', async () => {
     const setup = pendingSetup;
-    if (!setup || !await update(() => ({ ...setup, expanded: true, picked: [] }))) return;
+    if (!setup || !await update(latest => ({
+      ...setup, expanded: true, picked: [], compact: latest.compact,
+      speakingTimes: setup.team.trackTime ? recentTurns(latest).filter(turn => setup.names.includes(turn.name)) : [],
+    }))) return;
     editingTeam = false;
     find('cue-editor').hidden = true;
     find('cue-list').hidden = false;

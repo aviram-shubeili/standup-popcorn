@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import parse_qs, urlparse
 from zipfile import ZipFile
 
 from playwright.sync_api import expect, sync_playwright
@@ -68,7 +69,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
 
         page.locator('#transfer summary').click()
         assert export_setup().suggested_filename == 'standup-popcorn.json'
-        page.locator('#settings summary').click()
+        page.locator('#settings > summary').click()
         page.locator('#team-name').fill('Orbit')
         page.locator('#current-link').click()
         expect(page.locator('.link-tab')).not_to_be_checked()
@@ -90,7 +91,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         expect(notes.locator('standup-popcorn')).to_have_count(0)
         notes.close()
         expect(page.locator('#draw')).to_have_text('Start new round')
-        page.locator('#settings summary').click()
+        page.locator('#settings > summary').click()
         page.locator('.link-tab').last.uncheck()
         page.locator('#timer-default').check()
         page.locator('#timer-seconds').fill('5')
@@ -129,6 +130,42 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         page.locator('#apply').click()
         expect(page.locator('#clock')).to_be_hidden()
         expect(page.locator('#timer-seconds')).to_have_value('90')
+
+        page.locator('#settings > summary').click()
+        page.locator('#track-time').check()
+        page.locator('.link-speaker').first.check()
+        page.locator('.link-url').first.fill('https://dev.azure.com/example/One/_sprints?view=backlog&System.AssignedTo=%40me')
+        page.locator('#assignee-options summary').click()
+        page.locator('#assignees').fill('Alex = Alex Example <alex@example.org>')
+        page.locator('#save-team').click()
+        page.locator('#manual').select_option('Alex')
+        speaker_link = page.locator('#speaker-links a')
+        expect(speaker_link).to_be_visible()
+        filtered = parse_qs(urlparse(speaker_link.get_attribute('href')).query)
+        assert filtered == {'view': ['backlog'], 'System.AssignedTo': ['Alex Example <alex@example.org>']}
+        page.locator('#view-mode').click()
+        expect(page.locator('#settings')).to_be_hidden()
+        expect(page.locator('#draw')).to_be_visible()
+        page.reload()
+        expect(page.locator('#view-mode')).to_have_text('Show full view')
+        page.locator('#skip-later').click()
+        expect(page.locator('#undo')).to_contain_text('Undo skip')
+        page.locator('#draw').click()
+        expect(page.locator('#speaker')).to_have_text('Jamie')
+        page.locator('#skip-round').click()
+        page.locator('#undo').click()
+        expect(page.locator('#speaker')).to_have_text('Jamie')
+        page.locator('#skip-round').click()
+        page.locator('#draw').click()
+        expect(page.locator('#speaker')).to_have_text('Alex')
+        page.locator('#draw').click()
+        expect(page.locator('#draw')).to_have_text('Start new round')
+        page.locator('#view-mode').click()
+        page.locator('#stats summary').click()
+        expect(page.locator('#stats-list')).to_contain_text('Alex')
+        expect(page.locator('#stats-list')).not_to_contain_text('Jamie')
+        page.locator('#draw').click()
+        expect(page.locator('#manual option')).to_have_count(3)
 
         worker.evaluate("() => { self.fetch = async () => new Response(null, {status: 503}) }")
         page.locator('#check-now').click()

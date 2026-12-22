@@ -52,6 +52,14 @@ The demo and screenshots use fictional team and work item data.
 
 ### Make it yours
 
+**Compact view.** Choose **Use compact view** at the bottom of Popcorn to keep the draw, current speaker, and skip actions visible. Choose **Show full view** to get back to your settings and other controls.
+
+**Two ways to skip.** **Come back later** puts the speaker behind everyone still waiting for a turn. **Skip today** holds them out until the next round. **Undo skip** restores the previous speaker before the next pick.
+
+**Speaker links.** In **Team settings**, turn on **Show a link filtered to the speaker** for a compatible Azure DevOps backlog URL. Popcorn adds or replaces the **Assigned To** filter and preserves the other parameters. Set an override under **Azure DevOps assignee values** if the view expects a value different from the roster name. Check that the target view honors the filter before sharing the configuration.
+
+**Speaking time.** Opt in under **Team settings** to see average turn lengths and sample counts for the last seven days. A turn is measured from the pick to the next pick or **Finish round**. Skipped turns and turns over 15 minutes are excluded. The history stays in that browser and is excluded from shared JSON.
+
 **Optional speaker timer.** Click **Show timer** under the speaker’s name to try it for one round. Each random or manual pick starts a fresh countdown. At zero, “🍿 Leave some popcorn for others!” pops up for four seconds. The facilitator chooses when to move on. **Hide timer** stops the timer and reminders for this round.
 
 The timer starts off by default. In **Team settings**, set **Seconds per speaker** (90 by default) and check **Show timer by default** to enable it for future rounds. The team JSON includes these preferences. Older files work with the timer off.
