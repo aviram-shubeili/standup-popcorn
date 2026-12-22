@@ -40,9 +40,9 @@ The demo and screenshots use fictional team and work item data.
 
 ### Run your first standup
 
-**Have a team file?** Open **Share team setup → Import JSON**, choose the JSON file, review the names and links, and click **Replace setup**.
+**Have a team file?** Open **Team settings → Import & export → Import JSON**, choose the file, review the setup, and click **Replace setup**.
 
-**Starting from scratch?** Enter one name per line and click **Start my standup**.
+**Starting from scratch?** Under **Team members**, enter a speaker name for each teammate. Use **Paste a list of names** for bulk setup. Click **Start my standup** when ready.
 
 - **Pop a name** draws from the remaining speakers. Filter the board by assignee using Azure DevOps.
 - **Undo pick** puts the most recent speaker back in the draw.
@@ -56,7 +56,7 @@ The demo and screenshots use fictional team and work item data.
 
 **Two ways to skip.** **Come back later** puts the speaker behind everyone still waiting for a turn. **Skip today** holds them out until the next round. **Undo skip** restores the previous speaker before the next pick.
 
-**Speaker links.** In **Team settings**, turn on **Show a link filtered to the speaker** for a compatible Azure DevOps backlog URL. Under **Azure DevOps assignees**, each roster name has its own field. Paste a backlog URL already filtered to that person, or enter the exact **Assigned To** value Azure expects. Popcorn only shows the speaker link after an assignee is set. Regular team links remain available for every speaker. Assignee mappings are included in the shared team JSON, so review them before sharing.
+**Speaker links.** Under **Team settings → Team members**, enter the optional Azure DevOps email next to each speaker name. You can also paste a backlog URL filtered to one person to capture their email. In **Quick links**, enable **Show a link filtered to the speaker** for a compatible Azure DevOps backlog URL. Popcorn shows the shortcut for speakers with a configured assignee. Regular team links remain available for everyone. Team JSON includes these mappings.
 
 **Speaking time.** Opt in under **Team settings** to see average turn lengths and sample counts for the last seven days. A turn is measured from the pick to the next pick or **Finish round**. Skipped turns and turns over 15 minutes are excluded. The history stays in that browser and is excluded from shared JSON.
 
@@ -68,11 +68,11 @@ In **Team settings**, enter your team name. Open a board with your usual filters
 
 Links outside `dev.azure.com` open in a new tab by default. Change **Open in a new tab** on any link. The ↗ marks links that open a new tab. Popcorn stays on Azure DevOps, so you can check a document and return to the same round.
 
-In **Update cues**, choose **Edit cues**, enter one prompt per line, and click **Save cues**.
+In **Update cues**, choose **Edit cues**, enter one prompt per line, and click **Save team settings**.
 
 ### Share a team setup
 
-Save your edits, then choose **Share team setup → Export JSON**. Review the names and URLs, including filters, before sending the file to another facilitator.
+Save your edits, then choose **Team settings → Import & export → Export JSON**. Review the names, emails, and URLs, including filters, before sending the file to another facilitator.
 
 The filename uses the saved team name (for example, `Orbit.json`) or `standup-popcorn.json` if blank. The file includes each link’s tab preference.
 

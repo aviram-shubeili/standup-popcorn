@@ -102,15 +102,48 @@
     #timer-options label:has(#timer-seconds) { justify-content: space-between; }
     #timer-options #track-time { width: 16px; height: 16px; accent-color: var(--teal); }
     #view-mode { width: 100%; color: var(--teal); font-size: 12px; padding: 7px; }
-    #panel.compact :is(#timer-toggle, #manual, #track, #quick-links, #cues, #settings, #transfer, #about, #update-note, #stats, #reset, #count) { display: none; }
+    #panel.compact :is(#timer-toggle, #manual, #track, #quick-links, #cues, #open-settings, #about, #update-note, #stats, #reset, #count) { display: none; }
     #panel.compact .stage { padding-top: 13px; }
     #panel.compact .stage .bucket { font-size: 36px; }
     #turn-actions { display: flex; justify-content: center; gap: 5px; margin: 5px 0; }
     #turn-actions button, #reset, #undo { color: var(--teal); font-size: 12px; }
     #stats ul { margin: 0 0 8px; padding-left: 20px; }
-    #stats p, #assignee-options p { color: #695d4c; font-size: 12px; }
-    #assignee-options { margin-bottom: 10px; }
-    #assignee-options summary > span { float: right; margin-right: 12px; color: #695d4c; font-size: 12px; font-weight: 500; }
+    #stats p { color: #695d4c; font-size: 12px; }
+    #open-settings { width: 100%; padding: 10px 0; border-top: 1px dashed #cbbca4; color: var(--teal); text-align: left; }
+    #settings { width: min(850px, calc(100vw - 28px)); max-width: none; max-height: calc(100dvh - 28px);
+      padding: 0; overflow: hidden; border: 2px solid var(--ink); border-radius: 20px;
+      background: var(--paper); color: var(--ink); box-shadow: 0 8px var(--ink), 0 20px 60px #24203766; }
+    #settings[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+    #settings::backdrop { background: #17182d77; }
+    .settings-header, .settings-header > div { display: flex; align-items: center; gap: 12px; }
+    .settings-header { padding: 12px 20px; justify-content: space-between; background: var(--teal); color: var(--paper); }
+    .settings-header .bucket { font-size: 44px; flex: none; }
+    .settings-header h2 { font-size: 27px; letter-spacing: -.5px; }
+    .settings-header h2::before, .settings-header h2::after { content: none; }
+    #close-settings { font-size: 23px; width: 34px; border-radius: 50%; background: #ffffff20; }
+    .settings-layout { display: grid; grid-template-columns: 184px minmax(0, 1fr); min-height: 0; }
+    #settings-nav { background: #f2e5c7; border-right: 1px solid #cfbd9a; padding: 15px 10px; overflow: auto; }
+    #settings-nav button { display: block; width: 100%; padding: 9px; margin-bottom: 4px;
+      text-align: left; border-radius: 8px; color: var(--teal); }
+    #settings-nav button[aria-current="true"] { background: var(--teal); color: var(--paper); }
+    .settings-content { padding: 18px 22px; overflow: auto; min-height: min(400px, 51vh); }
+    .settings-content h3 { margin: 0 0 10px; font: bold 24px Georgia, serif; color: var(--teal); }
+    .settings-content p { margin: 0 0 12px; }
+    .settings-footer { display: flex; align-items: center; justify-content: end; gap: 12px;
+      padding: 10px 20px; border-top: 1px dashed #cbbca4; }
+    .settings-footer .save { margin: 0; }
+    .settings-footer p { margin: 0 auto 0 0; }
+    .member-row, .member-head { display: grid; grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr) 29px; gap: 8px; }
+    .member-head { font-size: 12px; font-weight: 700; color: var(--teal); margin-bottom: 3px; }
+    .member-row input { min-width: 0; }
+    .member-row .remove { align-self: start; padding: 4px; }
+    #bulk-members { margin: 8px 0; }
+    @media (max-width: 610px) {
+      .settings-layout { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); }
+      #settings-nav { display: flex; gap: 6px; padding: 7px; border-right: 0; border-bottom: 1px solid #cfbd9a; }
+      #settings-nav button { width: auto; flex: none; margin: 0; }
+      .settings-content { min-height: 0; padding: 12px; }
+    }
     #speaker-links { justify-content: center; padding: 5px 0; }
     #nudge { position: fixed; bottom: 14%; left: 50%; transform: translateX(-50%); width: max-content;
       max-width: 90vw; z-index: 101; pointer-events: none; }
@@ -196,7 +229,7 @@
     styles.insertRule(':host { position: static; display: block; }', styles.cssRules.length);
     styles.insertRule('.panel { max-height: none; width: min(360px, 100%); }', styles.cssRules.length);
     styles.insertRule('.shell { display: block; }', styles.cssRules.length);
-    styles.insertRule('#close, #team-extras, #transfer, #cues { display: none; }', styles.cssRules.length);
+    styles.insertRule('#close, #cues { display: none; }', styles.cssRules.length);
     styles.insertRule('.reveal { z-index: 100; }', styles.cssRules.length);
   }
   panel.adoptedStyleSheets = [styles];
@@ -240,58 +273,8 @@
             <summary>Update cues</summary>
             <div id="cue-list"></div>
             <button id="edit-cues">Edit cues</button>
-            <div id="cue-editor" hidden>
-              <label for="cue-text">One prompt per line</label>
-              <textarea id="cue-text" rows="5"></textarea>
-              <div class="buttons"><button class="save" id="save-cues">Save cues</button><button id="default-cues">Use defaults</button></div>
-            </div>
           </details>
-          <details id="settings">
-            <summary>Team settings</summary>
-            <form id="team-form">
-              <label for="names">Names in the draw (one per line)</label>
-              <textarea id="names" rows="3" maxlength="4000" placeholder="Paste your team list"></textarea>
-              <div id="timer-options">
-                <label><input id="timer-default" type="checkbox">Show timer by default</label>
-                <label>Seconds per speaker<input id="timer-seconds" type="number" min="5" max="3600" required></label>
-                <label><input id="track-time" type="checkbox">Keep 7 days of speaking-time stats</label>
-              </div>
-              <div id="team-extras">
-                <label for="team-name">Team name</label>
-                <input id="team-name" maxlength="80" placeholder="Optional">
-                <strong>Quick links</strong>
-                <div id="team-links"></div>
-                <div class="tools">
-                  <button type="button" id="add-link">+ Add link</button>
-                  <button type="button" id="current-link">+ Use this page</button>
-                </div>
-                <p class="error" id="links-error" role="alert" hidden></p>
-                <details id="assignee-options">
-                  <summary>Azure DevOps assignees <span id="assignee-count"></span></summary>
-                  <p>For each speaker, enter the Assigned To value Azure uses. You can also paste a backlog URL already filtered to that person. Leave the field blank to keep the regular team links for that speaker.</p>
-                  <div id="assignees"></div>
-                  <p class="error" id="assignees-error" role="alert" hidden>Use a named assignee or paste an Azure DevOps URL filtered to that person. Avoid @me, which follows whoever opens the link.</p>
-                </details>
-              </div>
-              <button class="save" id="save-team" type="submit">Save team settings</button>
-            </form>
-          </details>
-          <details id="transfer">
-            <summary>Share team setup</summary>
-            <p>Includes saved names, links with filters, and update cues. Share this file with your team.</p>
-            <div class="tools">
-              <button id="export">Export JSON</button>
-              <button id="import">Import JSON</button>
-              <input id="file" type="file" accept=".json,application/json" hidden>
-            </div>
-            <div id="review" hidden>
-              <p id="review-text"></p>
-              <p>Replace this browser’s setup and start a fresh round? Unsaved edits will be lost.</p>
-              <button id="apply" class="save">Replace setup</button>
-              <button id="cancel-import">Cancel</button>
-            </div>
-            <p id="transfer-status" role="status"></p>
-          </details>
+          <button id="open-settings" type="button">Team settings</button>
           <button id="view-mode" type="button"></button>
           </div>
           <div id="update-note" hidden>
@@ -310,6 +293,87 @@
       </section>
       <button class="launch" id="launch" aria-controls="panel" aria-expanded="false">${bucket} Popcorn</button>
     </div>
+    <dialog id="settings" aria-labelledby="settings-title">
+      <header class="settings-header">
+        <div>${bucket}<h2 id="settings-title">Team settings</h2></div>
+        <button id="close-settings" type="button" aria-label="Close settings">×</button>
+      </header>
+      <div class="settings-layout">
+        <nav id="settings-nav" aria-label="Settings sections">
+          <button type="button" data-section="members">Team members</button>
+          <button type="button" data-section="links">Quick links</button>
+          <button type="button" data-section="timing">Timer &amp; stats</button>
+          <button type="button" data-section="prompts">Update cues</button>
+          <button type="button" data-section="transfer">Import &amp; export</button>
+        </nav>
+        <div class="settings-content">
+          <form id="team-form" novalidate>
+            <section id="settings-members" class="settings-section">
+              <h3>Team members</h3>
+              <label for="team-name">Team name</label>
+              <input id="team-name" maxlength="80" placeholder="Optional">
+              <p>Use the name you want to announce. Add the Azure DevOps email to open that person’s assigned work.</p>
+              <div class="member-head" aria-hidden="true"><span>Speaker name</span><span>Azure DevOps email (optional)</span></div>
+              <div id="members"></div>
+              <div class="tools"><button type="button" id="add-member">+ Add member</button></div>
+              <details id="bulk-members">
+                <summary>Paste a list of names</summary>
+                <label for="names">One name per line</label>
+                <textarea id="names" rows="4" maxlength="4000" placeholder="Paste your team list"></textarea>
+                <button type="button" id="add-names">Add names</button>
+              </details>
+              <p class="error" id="members-error" role="alert" hidden></p>
+            </section>
+            <section id="settings-links" class="settings-section" hidden>
+              <h3>Quick links</h3>
+              <p>Use speaker filtering on Azure DevOps backlog links that support Assigned To.</p>
+              <div id="team-links"></div>
+              <div class="tools">
+                <button type="button" id="add-link">+ Add link</button>
+                <button type="button" id="current-link">+ Use this page</button>
+              </div>
+              <p class="error" id="links-error" role="alert" hidden></p>
+            </section>
+            <section id="settings-timing" class="settings-section" hidden>
+              <h3>Timer &amp; stats</h3>
+              <div id="timer-options">
+                <label><input id="timer-default" type="checkbox">Show timer by default</label>
+                <label>Seconds per speaker<input id="timer-seconds" type="number" min="5" max="3600"></label>
+                <label><input id="track-time" type="checkbox">Keep 7 days of speaking-time stats</label>
+              </div>
+              <p class="error" id="timer-error" role="alert" hidden>Enter a whole number from 5 to 3600.</p>
+            </section>
+            <section id="settings-prompts" class="settings-section" hidden>
+              <h3>Update cues</h3>
+              <label for="cue-text">One prompt per line</label>
+              <textarea id="cue-text" rows="6"></textarea>
+              <div class="tools"><button type="button" id="default-cues">Use defaults</button></div>
+            </section>
+          </form>
+          <section id="settings-transfer" class="settings-section" hidden>
+            <h3>Import &amp; export</h3>
+            <p>The exported file includes saved names, Azure DevOps emails, links, and preferences. Review it before sharing.</p>
+            <div class="tools">
+              <button id="export">Export JSON</button>
+              <button id="import">Import JSON</button>
+              <input id="file" type="file" accept=".json,application/json" hidden>
+            </div>
+            <div id="review" hidden>
+              <p id="review-text"></p>
+              <p>Replace this browser’s setup and start a fresh round? Unsaved edits will be lost.</p>
+              <button id="apply" class="save">Replace setup</button>
+              <button id="cancel-import">Cancel</button>
+            </div>
+            <p id="transfer-status" role="status"></p>
+          </section>
+        </div>
+      </div>
+      <footer class="settings-footer">
+        <p class="error" id="settings-error" role="alert" hidden></p>
+        <button id="cancel-settings" type="button">Cancel</button>
+        <button class="save" id="save-team" type="submit" form="team-form">Save team settings</button>
+      </footer>
+    </dialog>
     <div id="nudge" role="status" hidden><strong>🍿 Leave some popcorn for others!</strong></div>
     <div id="reveal-layer" aria-hidden="true"></div>
     <template id="reveal-template">
@@ -329,7 +393,6 @@
   let state = playground ? demoState : defaultState;
   let enabled = playground;
   find('project-name').textContent = project;
-  if (playground) find('settings').querySelector('summary').textContent = 'Names & timer';
   let busy = true;
   let editingTeam = false;
 
@@ -470,43 +533,61 @@
     return link;
   }
 
-  function rosterNames() {
-    const lines = find('names').value.split('\n').map(name => name.trim()).filter(Boolean);
-    return [...new Map(lines.map(name => [name.toLowerCase(), name])).values()];
+  function memberRow(name = '', assignee = '') {
+    const row = document.createElement('div');
+    row.className = 'member-row';
+    row.innerHTML = '<input class="member-name" dir="auto" aria-label="Speaker name" placeholder="Speaker name" maxlength="4000">' +
+      '<input class="member-email" dir="ltr" aria-label="Azure DevOps email" placeholder="Email or filtered URL" spellcheck="false" maxlength="4000">' +
+      '<button type="button" class="remove" aria-label="Remove member">×</button>';
+    row.querySelector('.member-name').value = name;
+    row.querySelector('.member-email').value = assignee;
+    row.querySelector('.remove').addEventListener('click', () => {
+      editingTeam = true;
+      const next = row.nextElementSibling ?? row.previousElementSibling;
+      row.remove();
+      (next?.querySelector('.member-name') ?? find('add-member')).focus();
+    });
+    return row;
   }
 
-  function renderAssignees(names, values) {
-    find('assignees').replaceChildren(...names.map(name => {
-      const label = document.createElement('label');
-      label.textContent = name;
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.dataset.speaker = name;
-      input.placeholder = 'Assigned To value or filtered URL';
-      input.value = values.get(name) ?? '';
-      label.append(input);
-      return label;
-    }));
-    updateAssigneeCount();
+  function memberRows() {
+    return [...find('members').children];
   }
 
-  function assigneeFields() {
-    return [...find('assignees').querySelectorAll('input')];
+  function showSettingsSection(section) {
+    for (const button of find('settings-nav').querySelectorAll('button')) {
+      const active = button.dataset.section === section;
+      button.setAttribute('aria-current', String(active));
+      find('settings-' + button.dataset.section).hidden = !active;
+    }
+    find('save-team').hidden = section === 'transfer';
   }
 
-  function updateAssigneeCount() {
-    const fields = assigneeFields();
-    const mapped = fields.filter(field => field.value.trim()).length;
-    find('assignee-count').textContent = fields.length ? `${mapped}/${fields.length} set` : '';
+  function openSettings(section = 'members') {
+    showSettingsSection(section);
+    const dialog = find('settings');
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function settingError(section, id, message, field) {
+    showSettingsSection(section);
+    const error = find(id);
+    error.textContent = message;
+    error.hidden = false;
+    field?.focus();
   }
 
   function assigneeValue(input) {
-    const value = input.trim();
-    if (!/^https?:\/\//i.test(value)) return value;
-    const url = teamUrl(value);
-    if (url?.origin !== 'https://dev.azure.com') return '';
-    const values = url.searchParams.getAll('System.AssignedTo');
-    return values.length === 1 ? values[0].trim() : '';
+    let value = input.trim();
+    if (/^https?:\/\//i.test(value)) {
+      const url = teamUrl(value);
+      if (url?.origin !== 'https://dev.azure.com') return '';
+      const values = url.searchParams.getAll('System.AssignedTo');
+      if (values.length !== 1) return '';
+      value = values[0].trim();
+    }
+    const email = value.match(/<([^<>]+)>$/)?.[1].trim() ?? value;
+    return /^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(email) ? email : '';
   }
 
   function render() {
@@ -522,7 +603,6 @@
     find('meeting').hidden = !enabled;
     find('enable').disabled = busy;
     find('panel').hidden = !state.expanded;
-    if (enabled && !state.names.length && state.expanded && !editingTeam) find('settings').open = true;
     find('launch').setAttribute('aria-expanded', String(state.expanded));
     find('caption').textContent = !enabled ? 'Welcome' : current ? 'Your turn' : 'Speaker draw';
     find('speaker').textContent = !enabled ? 'Set up Popcorn' : current || (state.names.length ? 'Ready to pop' : 'Add your team');
@@ -531,7 +611,6 @@
     const total = state.names.length;
     find('welcome').hidden = !!total;
     find('save-team').textContent = !total ? 'Start my standup' : playground ? 'Save changes' : 'Save team settings';
-    find('save-cues').disabled = busy;
     find('apply').disabled = busy;
     find('export').disabled = busy;
     find('cue-list').replaceChildren(...(state.cues ?? defaultCues).map(cue => {
@@ -567,12 +646,15 @@
     find('team').textContent = state.team.name;
     find('save-team').disabled = busy;
     if (!editingTeam) {
-      find('names').value = state.names.join('\n');
       find('team-name').value = state.team.name;
       find('timer-default').checked = state.team.timer.enabled;
       find('timer-seconds').value = state.team.timer.seconds;
       find('track-time').checked = state.team.trackTime;
-      renderAssignees(state.names, new Map(state.team.assignees));
+      const assignees = new Map(state.team.assignees);
+      find('members').replaceChildren(...(state.names.length
+        ? state.names.map(name => memberRow(name, assignees.get(name)))
+        : [memberRow()]));
+      find('cue-text').value = (state.cues ?? defaultCues).join('\n');
       find('team-links').replaceChildren(...state.team.links.map(linkRow));
     }
     const quickLinks = find('quick-links');
@@ -594,6 +676,8 @@
   function showError(message) {
     find('error').textContent = message;
     find('error').hidden = !message;
+    find('settings-error').textContent = message;
+    find('settings-error').hidden = !message;
   }
 
   async function update(change) {
@@ -664,8 +748,8 @@
   async function toggle() {
     if (!await update(latest => ({ ...latest, expanded: !latest.expanded }))) return;
     if (state.expanded) {
-      if (enabled && !state.names.length) find('settings').open = true;
-      find('close').focus();
+      if (enabled && !state.names.length) openSettings();
+      else find('close').focus();
     } else {
       find('launch').focus();
     }
@@ -674,7 +758,7 @@
   find('launch').addEventListener('click', toggle);
   find('close').addEventListener('click', toggle);
   panel.addEventListener('keydown', event => {
-    if (!playground && event.key === 'Escape' && state.expanded) {
+    if (!playground && event.key === 'Escape' && state.expanded && !find('settings').open) {
       event.stopPropagation();
       toggle();
     }
@@ -735,24 +819,45 @@
     };
   }));
   find('reset').addEventListener('click', startRound);
-  find('edit-cues').addEventListener('click', () => {
-    find('cue-list').hidden = true;
-    find('edit-cues').hidden = true;
-    find('cue-editor').hidden = false;
-    find('cue-text').value = (state.cues ?? defaultCues).join('\n');
-    find('cue-text').focus();
+  find('open-settings').addEventListener('click', () => openSettings());
+  find('edit-cues').addEventListener('click', () => openSettings('prompts'));
+  find('settings-nav').addEventListener('click', event => {
+    const button = event.target.closest('button[data-section]');
+    if (button) showSettingsSection(button.dataset.section);
+  });
+  for (const id of ['close-settings', 'cancel-settings']) {
+    find(id).addEventListener('click', () => find('settings').close());
+  }
+  find('settings').addEventListener('close', () => {
+    editingTeam = false;
+    find('names').value = '';
+    find('bulk-members').open = false;
+    for (const id of ['members-error', 'links-error', 'timer-error', 'settings-error']) find(id).hidden = true;
+    clearImport();
+    render();
   });
   find('default-cues').addEventListener('click', () => {
+    editingTeam = true;
     find('cue-text').value = defaultCues.join('\n');
   });
-  find('save-cues').addEventListener('click', async () => {
-    const cues = find('cue-text').value.split('\n').map(line => line.trim()).filter(Boolean);
-    if (await update(latest => ({ ...latest, cues }))) {
-      find('cue-editor').hidden = true;
-      find('cue-list').hidden = false;
-      find('edit-cues').hidden = false;
-      find('edit-cues').focus();
+  find('add-member').addEventListener('click', () => {
+    editingTeam = true;
+    const row = memberRow();
+    find('members').append(row);
+    row.querySelector('.member-name').focus();
+  });
+  find('add-names').addEventListener('click', () => {
+    editingTeam = true;
+    const existing = new Set(memberRows().map(row => row.querySelector('.member-name').value.trim().toLowerCase()));
+    for (const line of find('names').value.split('\n')) {
+      const name = line.trim();
+      if (!name || existing.has(name.toLowerCase())) continue;
+      find('members').append(memberRow(name));
+      existing.add(name.toLowerCase());
     }
+    find('names').value = '';
+    find('bulk-members').open = false;
+    find('add-member').focus();
   });
   function addLink(link) {
     editingTeam = true;
@@ -765,18 +870,41 @@
   find('team-form').addEventListener('input', () => {
     editingTeam = true;
     find('links-error').hidden = true;
-    find('assignees-error').hidden = true;
+    find('members-error').hidden = true;
+    find('timer-error').hidden = true;
   });
-  find('names').addEventListener('input', () => {
-    const drafts = new Map(assigneeFields().map(field => [field.dataset.speaker, field.value]));
-    renderAssignees(rosterNames(), drafts);
-  });
-  find('assignees').addEventListener('input', updateAssigneeCount);
   find('team-form').addEventListener('submit', async event => {
     event.preventDefault();
-    const names = rosterNames();
+    const names = [];
+    const seen = new Set();
+    const assignees = [];
+    const existingAssignees = new Map(state.team.assignees);
+    for (const row of memberRows()) {
+      const nameInput = row.querySelector('.member-name');
+      const emailInput = row.querySelector('.member-email');
+      const name = nameInput.value.trim();
+      const address = emailInput.value.trim();
+      if (!name && !address) continue;
+      if (!name || seen.has(name.toLowerCase())) {
+        settingError('members', 'members-error', 'Give each speaker a different name.', nameInput);
+        return;
+      }
+      names.push(name);
+      seen.add(name.toLowerCase());
+      if (!address) continue;
+      const assignee = assigneeValue(address) || (existingAssignees.get(name) === address ? address : '');
+      if (!assignee || assignee.toLowerCase() === '@me') {
+        settingError('members', 'members-error', 'Enter an Azure DevOps email or a link filtered to a named person.', emailInput);
+        return;
+      }
+      assignees.push([name, assignee]);
+    }
     if (!names.length && !state.names.length) {
-      find('names').focus();
+      settingError('members', 'members-error', 'Add at least one speaker before saving.', find('add-member'));
+      return;
+    }
+    if (names.join('\n').length > 4000 || !validAssignees(assignees, names)) {
+      settingError('members', 'members-error', 'The team names or assignee values are too long.', find('add-member'));
       return;
     }
     const name = find('team-name').value.trim();
@@ -787,33 +915,24 @@
       if (!label && !address) continue;
       const url = teamUrl(address);
       if (!label || !url) {
-        const error = find('links-error');
-        error.textContent = !label ? 'Enter a link name.' : 'Enter an HTTPS URL without login details.';
-        error.hidden = false;
-        row.querySelector(!label ? '.link-label' : '.link-url').focus();
+        settingError('links', 'links-error', !label ? 'Enter a link name.' : 'Enter an HTTPS URL without login details.',
+          row.querySelector(!label ? '.link-label' : '.link-url'));
         return;
       }
       const forSpeaker = row.querySelector('.link-speaker').checked;
       if (forSpeaker && url.origin !== 'https://dev.azure.com') {
-        const error = find('links-error');
-        error.textContent = 'Speaker filters require a dev.azure.com link.';
-        error.hidden = false;
-        row.querySelector('.link-url').focus();
+        settingError('links', 'links-error', 'Speaker filters require a dev.azure.com link.', row.querySelector('.link-url'));
         return;
       }
       links.push({ label, url: url.href, newTab: row.querySelector('.link-tab').checked, forSpeaker });
     }
-    const fields = assigneeFields().filter(field => field.value.trim());
-    const assignees = fields.map(field => [field.dataset.speaker, assigneeValue(field.value)]);
-    const invalid = assignees.findIndex(([, value]) => !value || value.toLowerCase() === '@me');
-    if (invalid >= 0 || !validAssignees(assignees, names)) {
-      find('assignees-error').hidden = false;
-      find('assignee-options').open = true;
-      fields[invalid < 0 ? 0 : invalid]?.focus();
-      return;
-    }
     const trackTime = find('track-time').checked;
     const timer = { enabled: find('timer-default').checked, seconds: find('timer-seconds').valueAsNumber };
+    if (!Number.isInteger(timer.seconds) || timer.seconds < 5 || timer.seconds > 3600) {
+      settingError('timing', 'timer-error', 'Enter a whole number from 5 to 3600.', find('timer-seconds'));
+      return;
+    }
+    const cues = find('cue-text').value.split('\n').map(line => line.trim()).filter(Boolean);
     if (await update(latest => {
       const picked = latest.picked.filter(person => names.includes(person));
       const changed = timer.enabled !== latest.team.timer.enabled;
@@ -823,7 +942,7 @@
         : restart ? Date.now() : latest.turnStarted;
       const lastSkip = names.includes(latest.lastSkip?.speaker) ? latest.lastSkip : null;
       return {
-        ...latest, names, picked, lastSkip, team: { name, links, timer, trackTime, assignees }, showTimer, turnStarted,
+        ...latest, names, picked, lastSkip, cues, team: { name, links, timer, trackTime, assignees }, showTimer, turnStarted,
         skipped: (latest.skipped ?? []).filter(person => names.includes(person)),
         deferred: (latest.deferred ?? []).filter(person => names.includes(person)),
         speakingTimes: trackTime ? recentTurns(latest) : [],
@@ -832,9 +951,9 @@
     })) {
       editingTeam = false;
       find('links-error').hidden = true;
-      find('settings').open = !names.length;
+      find('settings').close();
       render();
-      (names.length ? find('draw') : find('names')).focus();
+      (names.length ? find('draw') : find('open-settings')).focus();
     }
   });
   function teamUrl(address) {
@@ -947,14 +1066,12 @@
       speakingTimes: setup.team.trackTime ? recentTurns(latest).filter(turn => setup.names.includes(turn.name)) : [],
     }))) return;
     editingTeam = false;
-    find('cue-editor').hidden = true;
-    find('cue-list').hidden = false;
-    find('edit-cues').hidden = false;
+    find('settings').close();
     find('links-error').hidden = true;
     for (const details of panel.querySelectorAll('details')) details.open = false;
     clearImport();
     render();
-    (state.names.length ? find('draw') : find('names')).focus();
+    (state.names.length ? find('draw') : find('open-settings')).focus();
     find('panel').scrollTop = 0;
   });
   if (playground) {
@@ -986,7 +1103,8 @@
     } finally {
       busy = false;
       render();
-      if (enabled) (state.names.length ? find('draw') : find('names')).focus();
+      if (enabled && !state.names.length) openSettings();
+      else if (enabled) find('draw').focus();
     }
   });
 
