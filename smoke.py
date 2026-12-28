@@ -267,7 +267,18 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         expect(page.locator('#clock')).to_be_hidden()
         expect(page.locator('#count')).to_have_text('Round complete')
         expect(page.locator('#speaker-order li')).to_have_text(['Jamie', 'Alex'])
-        page.locator('#summary button').click()
+        expect(page.locator('#average-metric')).to_be_hidden()
+        expect(page.locator('#elapsed')).to_be_visible()
+        expect(page.locator('#time-note')).to_contain_text('Enable speaking-time stats')
+        expect(page.locator('#summary-trend output')).to_contain_text('2 speakers')
+        assert worker.evaluate("""async () => {
+            const key = 'project:example/one';
+            const round = (await chrome.storage.local.get(key))[key];
+            const entry = round.roundHistory[0];
+            return round.roundHistory.length === 1 && entry.count === 2 && entry.ms >= 10000 &&
+                Object.keys(entry).sort().join() === 'count,ms,start';
+        }""")
+        page.locator('#summary form button').click()
         page.locator('#draw').click()
         expect(page.locator('#clock')).to_be_visible()
         del config['team']['timer']
@@ -283,6 +294,8 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         expect(page.locator('#timer-seconds')).to_have_value('90')
 
         open_settings('timing')
+        expect(page.locator('#keep-history')).to_be_checked()
+        expect(page.locator('#settings-trend output')).to_contain_text('2 speakers')
         page.locator('#track-time').check()
         settings_section('links')
         expect(page.locator('#pop-action')).to_have_value('none')
@@ -353,8 +366,15 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         expect(page.locator('#compact-count')).to_have_text('1/2 · 1 skipped')
         page.locator('#quick-pop').click()
         expect(page.locator('#missed')).to_contain_text('Jamie')
-        expect(page.locator('#speaker-order')).to_contain_text('Alex ·')
-        page.locator('#summary button').click()
+        expect(page.locator('#speaker-order b')).to_have_count(1)
+        expect(page.locator('#turn-key')).to_be_hidden()
+        expect(page.locator('#turn-average')).to_have_text(page.locator('#speaker-order b').inner_text())
+        expect(page.locator('#participation')).to_have_text('1 of 2')
+        expect(page.locator('#summary-trend button')).to_have_count(2)
+        expect(page.locator('#summary-trend output')).to_contain_text('1 speaker')
+        page.locator('#summary-trend button').first.click()
+        expect(page.locator('#summary-trend output')).to_contain_text('2 speakers')
+        page.locator('#summary form button').click()
         page.locator('#expand').click()
         expect(page.locator('#draw')).to_have_text('New session')
         page.locator('#pin-view').click()
@@ -362,6 +382,13 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         page.locator('#stats summary').click()
         expect(page.locator('#stats-list')).to_contain_text('Alex')
         expect(page.locator('#stats-list')).not_to_contain_text('Jamie')
+        page.locator('#keep-history').uncheck()
+        page.locator('#save-team').click()
+        expect(page.locator('#settings')).to_be_hidden()
+        page.reload()
+        open_settings('timing')
+        expect(page.locator('#keep-history')).not_to_be_checked()
+        expect(page.locator('#settings-trend')).to_be_hidden()
         page.locator('#close-settings').click()
         page.locator('#draw').click()
         expect(page.locator('#manual option')).to_have_count(3)
@@ -425,6 +452,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         page.locator('#save-team').click()
         open_settings('transfer')
         config = json.loads(export_setup().path().read_bytes())
+        assert 'roundHistory' not in config and 'keepHistory' not in config['team']
         assert config['team']['afterPop'] == {
             'action': 'speaker', 'linkId': config['team']['links'][0]['id'], 'newTab': False}
 
@@ -460,7 +488,9 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         assert parse_qs(urlparse(page.url).query) == filtered
         expect(page.locator('#speaker')).to_have_text('Alex')
         page.locator('#draw').click()
-        page.locator('#summary button').click()
+        expect(page.locator('#history-status')).to_contain_text('history is off')
+        expect(page.locator('#summary-trend')).to_be_hidden()
+        page.locator('#summary form button').click()
         page.locator('#draw').click()
         open_settings('after-pop')
         expect(action).to_have_value('speaker')
@@ -503,7 +533,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         page.locator('#save-team').click()
         expect(page.locator('#quick-links a')).to_have_count(0)
         page.locator('#draw').click()
-        page.locator('#summary button').click()
+        page.locator('#summary form button').click()
         page.locator('#draw').click()
         with browser.expect_page(timeout=5000) as opened:
             page.locator('#draw').click()
@@ -573,5 +603,37 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         page.locator('#speaker').hover()
         page.locator('#close').click()
         expect(page.locator('#update-badge')).to_be_hidden()
+        # A full history drops the oldest round. The personal average excludes this turn.
+        worker.evaluate("""async () => {
+            const now = Date.now();
+            const day = 86400000;
+            await chrome.storage.local.set({'project:example/trends': {
+                names: ['Alex'], picked: ['Alex'], expanded: true, panelPinned: true,
+                team: {trackTime: true}, roundStarted: now - 1000, speakingSince: now - 1000,
+                speakingTimes: [30000, 50000].map((ms, i) => ({name: 'Alex', at: now - (i + 1) * day, ms})),
+                roundHistory: Array.from({length: 12}, (_, i) => ({
+                    start: now - (12 - i) * day, ms: (i + 1) * 60000, count: 3
+                }))
+            }});
+        }""")
+        page.goto('https://dev.azure.com/example/Trends/_boards')
+        page.locator('#draw').click()
+        expect(page.locator('#summary-trend button')).to_have_count(12)
+        expect(page.locator('#summary-trend small')).to_contain_text('7:00')
+        expect(page.locator('#turn-key')).to_be_visible()
+        comparison = page.locator('.comparison')
+        tip = page.locator('.turn-tip')
+        expect(tip).to_be_hidden()
+        comparison.hover()
+        expect(tip).to_have_text('7-day average 0:40 · 2 prior turns')
+        expect(tip).to_be_visible()
+        page.mouse.move(0, 0)
+        expect(tip).to_be_hidden()
+        comparison.focus()
+        expect(tip).to_be_visible()
+        comparison.press('Escape')
+        expect(tip).to_be_hidden()
+        expect(page.locator('#summary')).to_be_visible()
+        expect(page.locator('#summary-trend button').last).to_have_attribute('aria-pressed', 'true')
     finally:
         browser.close()

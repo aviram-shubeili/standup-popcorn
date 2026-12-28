@@ -50,14 +50,14 @@ Choose a path in **Team settings → Setup guide**. You can reopen the guide at 
 - **Undo pick** asks before returning the current speaker to the draw. Previous speakers stay marked as finished.
 - **Call on someone** gives the speaker you choose the same celebration as a random pick.
 - **Round details** numbers speakers in the order they were called, followed by waiting, deferred and skipped teammates. Choose **Add back** beside a skipped teammate to return them to the draw without interrupting the speaker.
-- **Finish round** stops the last speaker’s timer and opens a summary with participation, speaking order, skipped teammates and any recorded turn lengths. When the last timer expires, a reminder appears. You decide when to finish.
+- **Finish round** stops the last speaker’s timer and opens **Round insights** with participation, speaking order and skipped teammates. With speaking stats enabled, bars show each timed turn. The standup duration includes pauses. The average turn includes only recorded turns. When the last timer expires, a reminder appears. You decide when to finish.
 - **New session** clears picks and skips and restores the team’s timer preference. Mid-round, Popcorn asks you to confirm. Your roster, links and saved speaking stats stay in place.
 
 Popcorn remembers your place across tabs and reloads. When you return on a later day with a session still in progress, choose **Start new session** or **Resume**. Resuming keeps the picks and skips and restarts the current speaker’s timer. Popcorn uses your computer’s local date.
 
 ### Make it yours
 
-**Presentation view.** New teams start in compact view. Click **Pop** to draw or **↑** to show the controls. They stay open until you click **↓** or draw a name. Hovering leaves the panel alone. Click 📌 to keep it open across rounds and reloads. You can also choose **Panel view** under **Team settings → Team members**. This preference travels with exported team settings.
+**Presentation view.** New teams start in compact view. Click **Pop** to draw or the chevron to show the controls. They stay open until you click it again or draw a name. Hovering leaves the panel alone. Click 📌 to keep it open across rounds and reloads. You can also choose **Panel view** under **Team settings → Team members**. This preference travels with exported team settings.
 
 The compact count includes the current speaker. Skips are listed separately. During the speaker reveal, both random and manual picks pause briefly to prevent double draws.
 
@@ -75,7 +75,9 @@ The compact count includes the current speaker. Skips are listed separately. Dur
 
 Select a quick link or choose **Custom URL** to use a destination that stays off the panel. Set **Open in a new tab** here independently of your shortcut preferences. Removing a selected quick link turns the action off. Team JSON includes the action. The playground previews the setting without opening pages.
 
-**Speaking time.** Opt in under **Team settings → Timer & stats** to see average turn lengths and sample counts for the last seven days. A turn is measured from the pick to the next pick or **Finish round**. Skipped turns and turns over 15 minutes are excluded. The history stays in that browser and is excluded from shared JSON.
+**Standup history.** By default, Popcorn keeps the last 12 finished standups for this project in this browser. Each entry stores only the start time, elapsed time and speaker count. The clock runs from the first pick to **Finish round**, including pauses. Rounds spanning different calendar days are excluded. Select a bar in **Round insights** or **Team settings → Timer & stats** to see the duration and speaker count. From the fourth round, compare the latest time with the median of earlier rounds on the chart. To erase history and stop saving it, uncheck **Save the last 12 standups** and save. Neither this preference nor the history travels with team JSON.
+
+**Speaking time.** Opt in under **Team settings → Timer & stats** to see average turn lengths and sample counts for the last seven days. A turn is measured from the pick to the next pick or **Finish round**. Skipped turns and turns over 15 minutes are excluded. Round insights compares a speaker with their own average when at least two prior turns are available in the last seven days. The current round is excluded from that average. Teal shows the current turn and gold shows the average on the same scale. Hover over, tap or focus the bars to see the average and number of prior turns. The history stays in that browser and is excluded from shared JSON.
 
 **Optional speaker timer.** Click **Show timer** beside the speaker’s name to try it for one round. Each random or manual pick starts a fresh countdown. At zero, “🍿 Leave some popcorn for others!” pops up for four seconds. The facilitator chooses when to move on. Click the countdown to hide it and silence reminders for this round.
 
@@ -117,5 +119,7 @@ The extension runs on `dev.azure.com` so it can offer setup on any project. Each
 Clone this repository and use **Load unpacked** on its root folder. The checked-in `manifest.json` works directly in Chrome and Edge.
 
 To make a distributable ZIP, run `python build.py` with Python 3. To run the browser smoke test, install Playwright with `python -m pip install playwright`, run `python -m playwright install chromium`, then run `python smoke.py`.
+
+For any visually noticeable change, include screenshots or another visual in the GitHub release notes. Capture the packaged extension using sample data. Store the visuals in `media/releases/<tag>/` and write `.github/releases/<tag>.md` with descriptive alt text and image URLs pinned to that tag. Check that the images load on the published release.
 
 For a release, update the version in `manifest.json` and push a matching tag such as `v0.6.0`. GitHub Actions checks the tag and scripts, packages the extension, tests the ZIP in Chromium, and publishes the release asset and notes.

@@ -8,7 +8,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Validate and package extension
         run: |
           node --check popcorn.js
@@ -27,4 +27,9 @@ jobs:
         run: |
           versioned="Standup-Popcorn-${GITHUB_REF_NAME}.zip"
           cp Standup-Popcorn.zip "$versioned"
-          gh release create "$GITHUB_REF_NAME" "$versioned" Standup-Popcorn.zip --verify-tag --generate-notes --title "Standup Popcorn $GITHUB_REF_NAME"
+          notes=".github/releases/$GITHUB_REF_NAME.md"
+          options=(--generate-notes)
+          if [[ -f "$notes" ]]; then
+            options=(--notes-file "$notes")
+          fi
+          gh release create "$GITHUB_REF_NAME" "$versioned" Standup-Popcorn.zip --verify-tag "${options[@]}" --title "Standup Popcorn $GITHUB_REF_NAME"

@@ -190,15 +190,71 @@
       .compact .stage { flex-wrap: wrap; }
       .compact .stage [role="status"] { width: 100%; }
     }
-    #expand { flex: none; background: var(--teal); color: white; width: 32px; height: 32px; border-radius: 50%; font-size: 18px; }
+    #expand { flex: none; display: grid; place-items: center; color: var(--teal);
+      width: 32px; height: 32px; padding: 0; border-radius: 10px; background: #064d5012; }
+    #expand:hover { background: #064d5025; }
+    #expand[aria-expanded="true"] svg { transform: rotate(180deg); }
     #pin-tip, #finish-tip { background: var(--gold); padding: 6px 10px; text-align: center; font-size: 13px; }
     #pin-tip button { text-decoration: underline; }
     .notice { width: min(360px, calc(100vw - 28px)); background: var(--paper); color: var(--ink);
       border: 2px solid var(--ink); border-radius: 18px; padding: 22px; box-shadow: 0 5px var(--ink); overflow-wrap: anywhere; }
     .notice::backdrop { background: #17182d77; }
     .notice h3 { margin: 0; font: bold 24px Georgia, serif; }
-    .notice ol { padding-left: 24px; }
-    .notice li { padding: 4px; border-bottom: 1px solid #e6d7b8; }
+    #summary { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
+      padding: 0; overscroll-behavior: contain; font-variant-numeric: tabular-nums; }
+    #summary header { display: flex; align-items: center; gap: 16px; padding: 20px 24px;
+      background: var(--teal); color: var(--paper); border-bottom: 4px solid var(--gold); }
+    #summary .bucket { font-size: 42px; }
+    #summary h3:focus { outline: none; }
+    #summary h3 { font-size: clamp(22px, 6.5vw, 29px); line-height: 1.15; }
+    #summary-team { color: var(--gold); font-weight: 800; text-transform: uppercase; letter-spacing: 1.6px; font-size: 11px; }
+    .insights { padding: 20px clamp(14px, 4vw, 24px) 0; }
+    #metrics { display: flex; align-items: center; background: #f6eacb; border-radius: 12px; padding: 13px 0; }
+    #metrics span { flex: 1; text-align: center; font-size: 12px; font-weight: 600; }
+    #metrics span + span { border-left: 1px solid #d8c9a4; }
+    #metrics strong { display: block; font: bold clamp(19px, 5vw, 25px)/1.25 system-ui; color: var(--teal); }
+    #summary h4 { font: bold 20px/1.2 Georgia, serif; margin: 22px 0 12px; }
+    .insights { --current-bar: #147b76; --average-bar: #c17a1d; }
+    #turn-key { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12px; color: #594f39; margin-bottom: 6px; }
+    #turn-key span::before { content: ""; display: inline-block; width: 18px; height: 7px; margin-right: 6px;
+      border-radius: 4px; vertical-align: middle; background: var(--current-bar); }
+    #turn-key span + span::before { height: 4px; background: var(--average-bar); }
+    #speaker-order { list-style: none; padding: 0; margin: 0; counter-reset: speaker; }
+    #speaker-order li { position: relative; display: grid; align-items: center; gap: 10px; padding: 7px 0;
+      grid-template-columns: 24px minmax(0, 1fr); font-weight: 650; counter-increment: speaker; }
+    #speaker-order.timed li { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.6fr) 54px; }
+    #speaker-order li::before { content: counter(speaker); border-radius: 50%; text-align: center;
+      background: #f6eacb; font: 700 12px/24px system-ui; }
+    #speaker-order i { display: block; height: 8px; background: #e5dfca; border-radius: 6px; overflow: hidden; }
+    #speaker-order i::before { content: ""; display: block; height: 100%; width: var(--length);
+      min-width: 2px; background: var(--current-bar); border-radius: inherit; }
+    #speaker-order b { color: var(--teal); text-align: right; }
+    #speaker-order .unmeasured { grid-column: span 2; text-align: right; font-size: 12px; color: #71654c; }
+    #summary p { margin: 12px 0 0; font-size: 13px; color: #64583e; }
+    #missed { border-top: 1px solid #dfd3b7; padding-top: 13px; font-weight: 650; }
+    .trend { margin-top: 16px; padding: 14px; background: #fffdf6; border: 1px solid #e7d9b6; border-radius: 14px; }
+    .trend h5 { margin: 0; font-size: 14px; color: var(--teal); }
+    .trend output { display: block; font-size: 13px; font-weight: 650; margin: 6px 0; }
+    .trend small, #history-help { display: block; font-size: 12px; color: #655c48; }
+    .trend-plot { display: flex; align-items: end; gap: 2px; height: 78px; margin-top: 6px;
+      border-bottom: 1px solid #cfc8ae; background: linear-gradient(transparent 49%, #ebe5d4 49% 51%, transparent 51%); }
+    .trend-plot button { flex: 1; display: flex; align-items: end; justify-content: center; min-width: 0; padding: 0; height: 100%; }
+    .trend-plot button::before { content: ""; width: min(88%, 32px); height: var(--height); min-height: 3px;
+      border-radius: 5px 5px 0 0; background: #80bdb4; }
+    .trend-plot [aria-pressed="true"]::before { background: var(--teal); }
+    .trend-plot button:hover::before { background: #237975; }
+    .trend-dates { display: flex; justify-content: space-between; margin: 4px 0; font-size: 11px; color: #64583e; }
+    #speaker-order .comparison { padding: 6px 0; display: grid; gap: 4px; cursor: help; }
+    #speaker-order .baseline { height: 5px; }
+    #speaker-order .baseline::before { background: var(--average-bar); }
+    .turn-tip { position: absolute; right: 0; bottom: calc(100% - 4px); z-index: 1; width: max-content;
+      max-width: 100%; padding: 8px 12px; background: var(--ink); color: white; border-radius: 9px;
+      box-shadow: 0 3px 8px #24203730; font: 600 13px/1.5 system-ui; pointer-events: none; }
+    #history-help { margin: 4px 0 10px; }
+    #settings-trend { margin-bottom: 12px; }
+    #history-label { display: flex; align-items: center; gap: 6px; }
+    #keep-history { width: 16px; height: 16px; margin: 0; accent-color: var(--teal); }
+    #summary form { padding: 16px 22px 18px; }
     .notice form { text-align: center; }
     #turn-actions { display: flex; justify-content: center; gap: 10px; margin-top: 2px; }
     #turn-actions button { color: var(--teal); font-size: 12px; }
@@ -398,10 +454,14 @@
             <span id="clock" role="timer"></span><span id="timer-label"></span>
           </button>
           <button class="primary" id="quick-pop">Pop</button>
-          <button id="expand" aria-expanded="false">↑</button>
+          <button id="expand" aria-expanded="false" aria-controls="panel-controls">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20">
+              <path d="M4.5 12.5 10 7l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
           <button id="move-panel" title="Drag to a corner or click to move" aria-label="Move panel to next corner">⠿</button>
         </div>
-        <div class="body">
+        <div class="body" id="panel-controls">
           <div id="project-setup" hidden>
             <p>Enable Popcorn for <strong id="project-name"></strong>?</p>
             <button id="enable" class="primary">Use this project</button>
@@ -457,10 +517,25 @@
       <form method="dialog"><button autofocus>Keep speaker</button><button class="primary" id="return-speaker">Return to draw</button></form>
     </dialog>
     <dialog class="notice" id="summary" aria-labelledby="summary-title">
-      <h3 id="summary-title">Round summary</h3>
-      <p id="participation"></p>
-      <ol id="speaker-order"></ol>
-      <p id="missed"></p>
+      <header>
+        ${bucket}
+        <div><div id="summary-team"></div><h3 id="summary-title" tabindex="-1" autofocus>Round insights</h3></div>
+      </header>
+      <div class="insights">
+        <div id="metrics">
+          <span><strong id="participation"></strong>Spoke</span>
+          <span id="elapsed-metric"><strong id="elapsed"></strong>Standup</span>
+          <span id="average-metric"><strong id="turn-average"></strong>Avg. turn</span>
+          <span id="skip-metric"><strong id="skip-count"></strong>Skipped</span>
+        </div>
+        <div id="summary-trend" class="trend"></div>
+        <p id="history-status"></p>
+        <h4 id="turn-question"></h4>
+        <div id="turn-key" hidden><span>This round</span><span>7-day average</span></div>
+        <ol id="speaker-order" aria-labelledby="turn-question"></ol>
+        <p id="missed"></p>
+        <p id="time-note"></p>
+      </div>
       <form method="dialog"><button class="primary">Done</button></form>
     </dialog>
     <dialog id="settings" aria-labelledby="settings-title">
@@ -542,6 +617,9 @@
                 <label>Seconds per speaker<input id="timer-seconds" type="number" min="5" max="3600"></label>
                 <label><input id="track-time" type="checkbox">Keep 7 days of speaking-time stats</label>
               </div>
+              <label id="history-label"><input id="keep-history" type="checkbox" aria-describedby="history-help"> Save the last 12 standups</label>
+              <small id="history-help">Dates, durations and speaker counts stay in this browser for this project. Uncheck and save to erase round history. Named turn times are separate.</small>
+              <div id="settings-trend" class="trend" hidden></div>
               <details id="stats" hidden>
                 <summary>Speaking time · Last 7 days</summary>
                 <p>Average time from drawing a name to moving on. Turns over 15 minutes are ignored. Stored in this browser.</p>
@@ -765,6 +843,7 @@
   }
 
   function renderStats() {
+    if (find('settings').open) renderTrend(find('settings-trend'), state.roundHistory ?? []);
     find('stats').hidden = !state.team.trackTime;
     if (!state.team.trackTime) return;
     const turns = recentTurns(state);
@@ -1005,6 +1084,7 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
     const dialog = find('settings');
     if (!dialog.open) {
       dialog.showModal();
+      renderTrend(find('settings-trend'), state.roundHistory ?? []);
       if (!state.names.length && section === 'members') find('members').querySelector('.member-name')?.focus();
     }
   }
@@ -1089,7 +1169,6 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
     const compact = collapsible && !controlsOpen;
     meetingPanel.classList.toggle('compact', compact);
     find('expand').hidden = !collapsible;
-    find('expand').textContent = compact ? '↑' : '↓';
     find('expand').title = compact ? 'Show controls' : 'Hide controls';
     find('expand').setAttribute('aria-label', find('expand').title);
     find('expand').setAttribute('aria-expanded', String(!compact));
@@ -1175,6 +1254,7 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
       find('timer-default').checked = state.team.timer.enabled;
       find('timer-seconds').value = state.team.timer.seconds;
       find('track-time').checked = state.team.trackTime;
+      find('keep-history').checked = state.keepHistory !== false;
       const assignees = new Map(state.team.assignees);
       find('members').replaceChildren(...(state.names.length
         ? state.names.map(name => memberRow(name, assignees.get(name)))
@@ -1327,21 +1407,188 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
     if (await update(latest => ({ ...latest, panelPinned: !latest.panelPinned }))) (state.panelPinned ? find('pin-view') : find('expand')).focus();
   });
 
-  function showSummary(round) {
-    find('participation').textContent = round.picked.length + ' of ' + round.names.length + ' spoke';
+  function turnLength(ms) {
+    if (ms < 1000) return '<1s';
+    const seconds = Math.round(ms / 1000);
+    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  }
+
+  // A resumed round can include an overnight gap. Keep it out of the duration series.
+  function elapsedRound(round, now) {
+    const start = round.roundStarted;
+    return start && start < now && localDay(new Date(start)) === localDay(new Date(now)) ? now - start : null;
+  }
+
+  function finishHistory(round, ms) {
+    if (round.keepHistory === false) return [];
+    const history = round.roundHistory ?? [];
+    if (!ms) return history;
+    // Adding a skipped member back can reopen an already finished round.
+    const others = history.filter(item => item.start !== round.roundStarted);
+    return [...others.slice(-11), { start: round.roundStarted, ms, count: round.picked.length }];
+  }
+
+  function renderTrend(container, history) {
+    container.hidden = !history.length;
+    container.replaceChildren();
+    if (!history.length) return;
+    const heading = document.createElement('h5');
+    heading.textContent = 'How long are our standups?';
+    const output = document.createElement('output');
+    const plot = document.createElement('div');
+    plot.className = 'trend-plot';
+    const dates = document.createElement('div');
+    dates.className = 'trend-dates';
+    const caption = document.createElement('small');
+    const date = entry => new Date(entry.start).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    const maximum = Math.max(...history.map(item => item.ms));
+    const latest = history.at(-1);
+    const previous = history.slice(0, -1).map(item => item.ms).sort((a, b) => a - b);
+    if (previous.length >= 3) {
+      const middle = Math.floor(previous.length / 2);
+      const median = previous.length % 2 ? previous[middle] : (previous[middle - 1] + previous[middle]) / 2;
+      const diff = latest.ms - median;
+      const change = Math.abs(diff) < 1000 ? 'within a second of' : turnLength(Math.abs(diff)) + (diff > 0 ? ' longer than' : ' shorter than');
+      caption.textContent = 'Latest round was ' + change + ' the median of the previous ' + previous.length + ' rounds (' + turnLength(median) + ').';
+    } else {
+      caption.textContent = 'A comparison with the previous median appears after four finished rounds.';
+    }
+    for (const entry of history) {
+      const bar = document.createElement('button');
+      bar.type = 'button';
+      bar.style.setProperty('--height', (entry.ms / maximum * 100) + '%');
+      const time = new Date(entry.start).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+      const label = date(entry) + ', ' + time + ' · ' + turnLength(entry.ms) + ' · ' + entry.count + (entry.count === 1 ? ' speaker' : ' speakers');
+      bar.setAttribute('aria-pressed', 'false');
+      bar.title = label;
+      bar.setAttribute('aria-label', label);
+      bar.onclick = bar.onfocus = () => {
+        for (const item of plot.children) item.setAttribute('aria-pressed', String(item === bar));
+        output.textContent = label;
+      };
+      plot.append(bar);
+    }
+    output.textContent = plot.lastElementChild.title;
+    plot.lastElementChild.setAttribute('aria-pressed', 'true');
+    if (history.length > 1) {
+      for (const entry of [history[0], latest]) {
+        const stamp = document.createElement('span');
+        stamp.textContent = date(entry);
+        dates.append(stamp);
+      }
+      container.append(heading, plot, dates, output, caption);
+    } else {
+      container.append(heading, output, caption);
+    }
+  }
+
+  function turnBar(ms, longest) {
+    const bar = document.createElement('i');
+    bar.setAttribute('aria-hidden', 'true');
+    bar.style.setProperty('--length', (100 * ms / longest) + '%');
+    return bar;
+  }
+
+  function compareTurns(row, name, current, prior, longest) {
+    const bars = document.createElement('button');
+    bars.type = 'button';
+    bars.className = 'comparison';
+    bars.setAttribute('aria-label', name + ' this round, ' + turnLength(current));
+    const average = turnBar(prior.mean, longest);
+    average.className = 'baseline';
+    bars.append(turnBar(current, longest), average);
+
+    const tip = document.createElement('span');
+    tip.id = 'turn-tip-' + crypto.randomUUID();
+    tip.className = 'turn-tip';
+    tip.setAttribute('role', 'tooltip');
+    tip.textContent = '7-day average ' + turnLength(prior.mean) + ' · ' + prior.count + ' prior turns';
+    bars.setAttribute('aria-describedby', tip.id);
+    tip.hidden = true;
+    bars.onpointerenter = bars.onfocus = bars.onclick = () => { tip.hidden = false; };
+    bars.onpointerleave = () => { if (!bars.matches(':focus-visible')) tip.hidden = true; };
+    bars.onblur = () => { tip.hidden = true; };
+    bars.onkeydown = event => {
+      if (event.key === 'Escape' && !tip.hidden) {
+        event.preventDefault();
+        event.stopPropagation();
+        tip.hidden = true;
+      }
+    };
+    row.append(bars, tip);
+  }
+
+  function showSummary(round, elapsed) {
     const times = new Map();
     if (round.team.trackTime && round.roundStarted) {
       for (const turn of round.speakingTimes) {
-        if (turn.at >= round.roundStarted) times.set(turn.name, turn.ms);
+        if (turn.at >= round.roundStarted && round.picked.includes(turn.name)) times.set(turn.name, turn.ms);
       }
     }
-    find('speaker-order').replaceChildren(...round.picked.map(name => {
+    const durations = [...times.values()];
+    const total = durations.reduce((sum, ms) => sum + ms, 0);
+    const averages = new Map();
+    let longest = Math.max(0, ...durations);
+    for (const name of times.keys()) {
+      const prior = round.speakingTimes.filter(turn => turn.name === name && turn.at < round.roundStarted);
+      if (prior.length < 2) continue;
+      const mean = prior.reduce((sum, turn) => sum + turn.ms, 0) / prior.length;
+      averages.set(name, { mean, count: prior.length });
+      longest = Math.max(longest, mean);
+    }
+    find('turn-key').hidden = !averages.size;
+    const skipped = round.skipped ?? [];
+    renderTrend(find('summary-trend'), round.roundHistory ?? []);
+    find('history-status').textContent = round.keepHistory === false
+      ? 'Round history is off. You can enable it in Team settings → Timer & stats.'
+      : !elapsed
+        ? 'This round had no same-day start and is excluded from the trend.'
+        : 'First pick to Finish round, including pauses. Change history in Team settings → Timer & stats.';
+    find('summary-team').textContent = round.team.name || 'Standup Popcorn';
+    find('participation').textContent = round.picked.length + ' of ' + round.names.length;
+    find('elapsed-metric').hidden = !elapsed;
+    if (elapsed) find('elapsed').textContent = turnLength(elapsed);
+    find('average-metric').hidden = !times.size;
+    find('skip-metric').hidden = !!times.size;
+    find('skip-count').textContent = skipped.length;
+    if (times.size) {
+      find('turn-average').textContent = turnLength(total / times.size);
+    }
+    find('turn-question').textContent = times.size ? 'How long did each teammate speak?' : 'Who spoke, and in what order?';
+    const list = find('speaker-order');
+    list.classList.toggle('timed', !!times.size);
+    list.replaceChildren(...round.picked.map(name => {
       const row = document.createElement('li');
-      row.textContent = name;
-      if (times.has(name)) row.textContent += ' · ' + Math.round(times.get(name) / 1000) + 's';
+      const label = document.createElement('span');
+      label.dir = 'auto';
+      label.textContent = name;
+      row.append(label);
+      if (times.has(name)) {
+        const current = times.get(name);
+        if (averages.has(name)) compareTurns(row, name, current, averages.get(name), longest);
+        else row.append(turnBar(current, longest));
+        const duration = document.createElement('b');
+        duration.textContent = turnLength(current);
+        row.append(duration);
+      } else if (times.size) {
+        const missing = document.createElement('span');
+        missing.className = 'unmeasured';
+        missing.textContent = 'Not timed';
+        row.append(missing);
+      }
       return row;
     }));
-    find('missed').textContent = round.skipped?.length ? 'Skipped today: ' + round.skipped.join(', ') : '';
+    find('missed').hidden = !skipped.length;
+    find('missed').textContent = 'Skipped today: ' + skipped.join(', ');
+    const note = find('time-note');
+    if (!round.team.trackTime) {
+      note.textContent = 'Want turn times next round? Enable speaking-time stats in Team settings → Timer & stats.';
+    } else {
+      const coverage = times.size < round.picked.length
+        ? times.size + ' of ' + round.picked.length + ' turns recorded. Turns over 15 minutes are excluded. ' : '';
+      const recorded = total ? turnLength(total) + ' in timed turns. ' : '';
+      note.textContent = recorded + coverage + 'Turns run from pick to next pick or Finish round. No audio is recorded.';
+    }
     find('summary').showModal();
   }
 
@@ -1350,15 +1597,18 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
     if (remaining().length) return pick();
     const speaker = currentSpeaker(state);
     if (!speaker) return startRound();
-    let finished;
+    let finished, elapsed;
     if (await update(latest => {
       if (remaining(latest).length || currentSpeaker(latest) !== speaker) return latest;
+      const now = Date.now();
+      elapsed = elapsedRound(latest, now);
       finished = {
-        ...latest, betweenTurns: true, speakingTimes: finishTurn(latest, Date.now()),
+        ...latest, betweenTurns: true, speakingTimes: finishTurn(latest, now),
+        roundHistory: finishHistory(latest, elapsed),
         turnStarted: null, speakingSince: null,
       };
       return finished;
-    }) && finished) showSummary(finished);
+    }) && finished) showSummary(finished, elapsed);
   }
   find('draw').onclick = find('quick-pop').onclick = draw;
   find('manual').addEventListener('change', event => {
@@ -1601,6 +1851,7 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
     }
     if (tourStep === 2) return goToStep(3);
     const trackTime = find('track-time').checked;
+    const keepHistory = find('keep-history').checked;
     const timer = { enabled: find('timer-default').checked, seconds: find('timer-seconds').valueAsNumber };
     if (!Number.isInteger(timer.seconds) || timer.seconds < 5 || timer.seconds > 3600) {
       settingError('timing', 'timer-error', 'Enter a whole number from 5 to 3600.', find('timer-seconds'));
@@ -1618,7 +1869,8 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
         : restart ? Date.now() : latest.turnStarted;
       const lastSkip = names.includes(latest.lastSkip?.speaker) ? latest.lastSkip : null;
       return {
-        ...latest, names, picked, lastSkip, cues,
+        ...latest, names, picked, lastSkip, cues, keepHistory,
+        roundHistory: keepHistory ? latest.roundHistory ?? [] : [],
         panelPinned: find('panel-default').value === 'pinned',
         betweenTurns, team: { name, links, timer, trackTime, assignees, afterPop }, showTimer, turnStarted,
         skipped: (latest.skipped ?? []).filter(person => names.includes(person)),
@@ -1761,6 +2013,7 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
   find('apply').addEventListener('click', async () => {
     const setup = pendingSetup;
     if (!setup || !await update(latest => ({
+      keepHistory: latest.keepHistory !== false, roundHistory: latest.roundHistory ?? [],
       ...setup, corner: latest.corner, expanded: true, picked: [], panelPinned: setup.panelPinned ?? latest.panelPinned, tipDismissed: !!latest.tipDismissed,
       speakingTimes: setup.team.trackTime ? recentTurns(latest).filter(turn => setup.names.includes(turn.name)) : [],
     }))) return;
