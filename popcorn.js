@@ -174,15 +174,32 @@
     #timer-options label + label { margin-top: 8px; }
     #timer-options label:has(#timer-seconds) { justify-content: space-between; }
     #timer-options #track-time { width: 16px; height: 16px; accent-color: var(--teal); }
-    @media (hover: hover) and (pointer: fine) {
-      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) { width: min(230px, calc(100vw - 32px)); }
-      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) .stage { padding-block: 11px; }
-      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) #idle-clock { display: inline-block; }
-      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) :is(.body, #timer-toggle) { display: none; }
-      /* Keep the header buttons in the tab order so focusing one reveals the panel. */
-      #panel.presentation-idle:not(.pointer-reveal):not(:has(:focus-visible)) .head {
-        position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+    .compact :is(.head, .body, #timer-toggle, .bucket), #panel:not(.compact) #quick-pop { display: none; }
+    .compact .stage { padding: 8px; gap: 5px; }
+    #compact-count, #returning { display: block; font: 700 12px/1.3 system-ui; color: var(--teal); }
+    #panel:not(.compact) #compact-count { display: none; }
+    #move-panel { flex: none; cursor: grab; touch-action: none; user-select: none;
+      color: var(--teal); font: bold 20px/1 system-ui; padding: 7px 4px; border-radius: 8px; }
+    #move-panel:hover { background: #064d5014; }
+    #move-panel:active { cursor: grabbing; }
+    .stage:has(#move-panel:not([hidden])) { gap: 5px; padding-inline: 7px; }
+    .compact #speaker { font-size: 18px; }
+    .compact #idle-clock { display: inline-block; }
+    .compact #quick-pop { width: auto; padding: 6px 10px; margin: 0 0 3px; flex: none; font-size: 14px; }
+    @media (max-width: 440px) {
+      .compact .stage { flex-wrap: wrap; }
+      .compact .stage [role="status"] { width: 100%; }
     }
+    #expand { flex: none; background: var(--teal); color: white; width: 32px; height: 32px; border-radius: 50%; font-size: 18px; }
+    #pin-tip, #finish-tip { background: var(--gold); padding: 6px 10px; text-align: center; font-size: 13px; }
+    #pin-tip button { text-decoration: underline; }
+    .notice { width: min(360px, calc(100vw - 28px)); background: var(--paper); color: var(--ink);
+      border: 2px solid var(--ink); border-radius: 18px; padding: 22px; box-shadow: 0 5px var(--ink); overflow-wrap: anywhere; }
+    .notice::backdrop { background: #17182d77; }
+    .notice h3 { margin: 0; font: bold 24px Georgia, serif; }
+    .notice ol { padding-left: 24px; }
+    .notice li { padding: 4px; border-bottom: 1px solid #e6d7b8; }
+    .notice form { text-align: center; }
     #turn-actions { display: flex; justify-content: center; gap: 10px; margin-top: 2px; }
     #turn-actions button { color: var(--teal); font-size: 12px; }
     #stats ul { margin: 0 0 8px; padding-left: 20px; }
@@ -371,13 +388,18 @@
             <button class="icon-button" id="close" type="button" aria-label="Close Popcorn" title="Close Popcorn">×</button>
           </div>
         </div>
+        <div id="pin-tip" hidden>Use 📌 to keep controls open after each pop. <button id="dismiss-tip">Don’t show again</button></div>
+        <div id="finish-tip" role="status" hidden>Time’s up! Finish the round to see your team summary.</div>
         <div class="stage">
           ${bucket}
-          <div role="status" aria-atomic="true"><strong id="speaker" dir="auto"></strong></div>
+          <div role="status" aria-atomic="true"><small id="returning" hidden>Back to</small><strong id="speaker" dir="auto"></strong><small id="compact-count"></small></div>
           <span id="idle-clock" role="timer" aria-label="Speaker time remaining" hidden></span>
           <button id="timer-toggle" title="Change the speaker timer for this round">
             <span id="clock" role="timer"></span><span id="timer-label"></span>
           </button>
+          <button class="primary" id="quick-pop">Pop</button>
+          <button id="expand" aria-expanded="false">↑</button>
+          <button id="move-panel" title="Drag to a corner or click to move" aria-label="Move panel to next corner">⠿</button>
         </div>
         <div class="body">
           <div id="project-setup" hidden>
@@ -429,6 +451,18 @@
       </section>
       <button class="launch" id="launch" aria-controls="panel" aria-expanded="false">${bucket} Popcorn <span id="update-badge" hidden>Update</span></button>
     </div>
+    <dialog class="notice" id="confirm-undo" aria-labelledby="undo-title">
+      <h3 id="undo-title">Undo pick?</h3>
+      <p id="undo-detail"></p>
+      <form method="dialog"><button autofocus>Keep speaker</button><button class="primary" id="return-speaker">Return to draw</button></form>
+    </dialog>
+    <dialog class="notice" id="summary" aria-labelledby="summary-title">
+      <h3 id="summary-title">Round summary</h3>
+      <p id="participation"></p>
+      <ol id="speaker-order"></ol>
+      <p id="missed"></p>
+      <form method="dialog"><button class="primary">Done</button></form>
+    </dialog>
     <dialog id="settings" aria-labelledby="settings-title">
       <header class="settings-header">
         <div>${bucket}<h2 id="settings-title">Team settings</h2></div>
@@ -459,6 +493,8 @@
               <h3>Team members</h3>
               <label for="team-name">Team name</label>
               <input id="team-name" maxlength="80" placeholder="Optional">
+              <label for="panel-default">Panel view</label>
+              <select id="panel-default"><option value="compact">Compact after each pop</option><option value="pinned">Pinned open</option></select>
               <p>Use the name you want to announce. Add the Azure DevOps email to open that person’s assigned work.</p>
               <div class="member-head" aria-hidden="true"><span>Speaker name</span><span>Azure DevOps email (optional)</span></div>
               <div id="members"></div>
@@ -586,29 +622,65 @@
   let editingTeam = false;
   let confirmingReset = false;
   const meetingPanel = find('panel');
-  let hoverTimer;
-  function resetHover() {
-    clearTimeout(hoverTimer);
-    if (!state.panelPinned && !meetingPanel.querySelector(':focus-visible')) showResources(false);
-    meetingPanel.classList.remove('pointer-reveal');
+  const corners = ['bottom-right', 'bottom-left', 'top-left', 'top-right'];
+  const handle = find('move-panel');
+  handle.hidden = playground;
+  let drag, dragged = false;
+  function placePanel(corner = corners[0]) {
+    host.style.inset = [
+      corner.startsWith('top') ? '16px' : 'auto',
+      corner.endsWith('right') ? '16px' : 'auto',
+      corner.startsWith('bottom') ? '16px' : 'auto',
+      corner.endsWith('left') ? '16px' : 'auto',
+    ].join(' ');
   }
-  meetingPanel.addEventListener('pointerenter', event => {
-    if (event.pointerType !== 'mouse') return;
-    if (meetingPanel.querySelector(':focus-visible')) {
-      meetingPanel.classList.add('pointer-reveal');
-      return;
-    }
-    hoverTimer = setTimeout(() => meetingPanel.classList.add('pointer-reveal'), 220);
-  });
-  // Keep the controls in place when the facilitator switches from keyboard to mouse.
-  meetingPanel.addEventListener('pointerdown', event => {
-    if (event.pointerType === 'mouse') {
-      clearTimeout(hoverTimer);
-      meetingPanel.classList.add('pointer-reveal');
-    }
-  });
-  meetingPanel.addEventListener('pointerleave', resetHover);
-  lifetime.signal.addEventListener('abort', resetHover);
+  function saveCorner(corner) {
+    update(latest => ({ ...latest, corner }));
+  }
+  handle.onpointerdown = event => {
+    if (event.button !== 0 || !event.isPrimary || busy) return;
+    const rect = host.getBoundingClientRect();
+    dragged = false;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, rect };
+    handle.setPointerCapture(event.pointerId);
+  };
+  handle.onpointermove = event => {
+    if (drag?.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+    drag.moved = true;
+    const { left, top, width, height } = drag.rect;
+    const x = Math.max(0, Math.min(innerWidth - width, left + dx));
+    const y = Math.max(0, Math.min(innerHeight - height, top + dy));
+    host.style.inset = y + 'px auto auto ' + x + 'px';
+  };
+  handle.onpointerup = event => {
+    if (drag?.id !== event.pointerId) return;
+    dragged = drag.moved;
+    drag = null;
+    if (!dragged) return;
+    const vertical = event.clientY < innerHeight / 2 ? 'top' : 'bottom';
+    const horizontal = event.clientX < innerWidth / 2 ? 'left' : 'right';
+    saveCorner(vertical + '-' + horizontal);
+  };
+  handle.onlostpointercapture = () => {
+    if (drag) placePanel(state.corner);
+    drag = null;
+  };
+  handle.onclick = event => {
+    if (event.detail && dragged) return;
+    saveCorner(corners[(corners.indexOf(state.corner ?? corners[0]) + 1) % corners.length]);
+  };
+
+  let controlsOpen = false;
+  find('expand').onclick = () => {
+    controlsOpen = !controlsOpen;
+    if (!controlsOpen) showResources(false);
+    render();
+    if (controlsOpen) find('pin-view').focus();
+  };
+  find('dismiss-tip').onclick = () => update(latest => ({ ...latest, tipDismissed: true }));
 
   function withTeamSettings(stored) {
     if (!stored) return defaultState;
@@ -623,6 +695,7 @@
   function stopClock() {
     clearTimeout(tick);
     clearTimeout(dismiss);
+    find('finish-tip').hidden = true;
     find('nudge').hidden = true;
     activeDeadline = null;
   }
@@ -645,6 +718,7 @@
       ? state.turnStarted + state.team.timer.seconds * 1000 : null;
     idleClock.hidden = !deadline;
     if (activeDeadline !== deadline) stopClock();
+    find('finish-tip').hidden = !deadline || deadline > Date.now() || !!remaining().length;
     if (!on || (deadline && deadline === activeDeadline)) return;
     activeDeadline = deadline;
     function refresh(initial) {
@@ -655,6 +729,8 @@
       if (!deadline) return;
       if (left) {
         tick = setTimeout(() => refresh(false), left % 1000 || 1000);
+      } else if (!remaining().length) {
+        find('finish-tip').hidden = false;
       } else if (!initial && !document.hidden && Date.now() - deadline < 3000) {
         find('nudge').hidden = false;
         dismiss = setTimeout(() => { find('nudge').hidden = true; }, 4000);
@@ -982,16 +1058,25 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
       row.append(speaker, label);
       rows.push(row);
     }
-    if (current) add(current, 'Speaking');
+    state.picked.forEach((name, index) => {
+      add(name, name === current ? 'Speaking' : 'Spoke');
+      rows.at(-1).querySelector('span').prepend((index + 1) + '. ');
+    });
     for (const name of available) add(name, state.deferred?.includes(name) ? 'Later' : 'Waiting');
     for (const name of state.skipped ?? []) add(name, 'Skipped', true);
-    for (const name of state.picked) if (name !== current) add(name, 'Spoke');
     find('round-list').replaceChildren(...rows);
   }
 
   find('round').addEventListener('toggle', () => renderRound(remaining(), currentSpeaker(state)));
 
+  function renderDrawControls() {
+    const locked = busy || !!find('reveal-layer').firstElementChild;
+    find('quick-pop').disabled = find('draw').disabled = locked;
+    find('manual').disabled = locked || find('manual').hidden;
+  }
+
   function render() {
+    if (!playground && !drag) placePanel(state.corner);
     const available = remaining();
     const current = currentSpeaker(state);
     const pinned = !!state.panelPinned;
@@ -999,7 +1084,17 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
     const previous = hasProgress && state.sessionDay !== today && (available.length > 0 || !!current);
     if (!hasProgress || !state.expanded || previous) confirmingReset = false;
     const choosing = previous || confirmingReset;
-    find('panel').classList.toggle('presentation-idle', !choosing && !pinned && state.names.length > 0);
+    if (!state.expanded || pinned) controlsOpen = false;
+    const collapsible = !choosing && !pinned && state.names.length > 0;
+    const compact = collapsible && !controlsOpen;
+    meetingPanel.classList.toggle('compact', compact);
+    find('expand').hidden = !collapsible;
+    find('expand').textContent = compact ? '↑' : '↓';
+    find('expand').title = compact ? 'Show controls' : 'Hide controls';
+    find('expand').setAttribute('aria-label', find('expand').title);
+    find('expand').setAttribute('aria-expanded', String(!compact));
+    find('pin-tip').hidden = !collapsible || compact || state.tipDismissed;
+    find('quick-pop').textContent = available.length ? 'Pop' : current ? 'Finish round' : 'New session';
     find('pin-view').hidden = !state.names.length;
     find('pin-view').setAttribute('aria-pressed', String(pinned));
     find('pin-view').title = pinned ? 'Unpin panel' : 'Pin open';
@@ -1015,7 +1110,7 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
     find('resume').textContent = previous ? 'Resume' : 'Cancel';
     find('enable').disabled = busy;
     meetingPanel.hidden = !state.expanded;
-    if (!state.expanded) resetHover();
+    if (!state.expanded) showResources(false);
     find('launch').setAttribute('aria-expanded', String(state.expanded));
     let speakerLabel = state.names.length ? 'Ready to pop' : 'Add your team';
     if (state.names.length && !available.length && !current) speakerLabel = 'All done!';
@@ -1038,6 +1133,8 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
     const count = available.length ? `${available.length} of ${total} left to draw` : current ? 'Last speaker' : 'Round complete';
     const progress = skipped ? count + ' · ' + skipped + ' skipped' : count;
     find('count').textContent = progress;
+    find('compact-count').textContent = state.picked.length + '/' + total + (skipped ? ' · ' + skipped + ' skipped' : '');
+    find('returning').hidden = choosing || !current || !state.deferred?.includes(current);
     find('round').hidden = !total;
     renderRound(available, current);
     find('count').hidden = !total;
@@ -1054,7 +1151,6 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
     find('manual').hidden = !available.length;
     find('draw').hidden = !total;
     find('draw').textContent = !noDrawsLeft ? 'Pop a name' : current ? 'Finish round' : 'New session';
-    find('draw').disabled = busy;
     find('turn-actions').hidden = !current;
     find('skip-later').hidden = !available.length;
     find('skip-later').disabled = busy;
@@ -1066,7 +1162,7 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
     find('reset').disabled = busy;
     find('launch').disabled = busy;
     find('close').disabled = busy;
-    find('manual').disabled = busy || !available.length;
+    renderDrawControls();
     find('manual').replaceChildren(
       new Option('Call on someone', ''),
       ...available.map(name => new Option(name, name))
@@ -1074,6 +1170,7 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
     find('team').textContent = state.team.name || 'Popcorn';
     find('save-team').disabled = busy;
     if (!editingTeam) {
+      find('panel-default').value = pinned ? 'pinned' : 'compact';
       find('team-name').value = state.team.name;
       find('timer-default').checked = state.team.timer.enabled;
       find('timer-seconds').value = state.team.timer.seconds;
@@ -1153,13 +1250,16 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
         reveal.append(kernel);
       }
     }
+    if (state.deferred?.includes(name)) reveal.querySelector('.eyebrow').textContent = '✦ Back to ✦';
     find('reveal-layer').replaceChildren(reveal);
+    renderDrawControls();
     // Only the tab that made the pick should navigate, once the reveal finishes.
     const afterPop = prepareAfterPop(name);
     setTimeout(() => {
       if (!reveal.isConnected) return;
       reveal.remove();
-      if (!busy && !document.hidden && !find('settings').open && currentSpeaker(state) === name) afterPop?.();
+      renderDrawControls();
+      if (!busy && !document.hidden && !find('settings').open && !find('confirm-undo').open && currentSpeaker(state) === name) afterPop?.();
     }, 1350);
   }
 
@@ -1175,18 +1275,25 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
       }
       const now = Date.now();
       return {
-        ...latest, sessionDay: localDay(), picked: [...latest.picked, selected], betweenTurns: false, lastSkip: null,
+        ...latest, roundStarted: latest.roundStarted ?? now, sessionDay: localDay(), picked: [...latest.picked, selected], betweenTurns: false, lastSkip: null,
         turnStarted: timerEnabled(latest) ? now : null,
         speakingTimes: finishTurn(latest, now), speakingSince: latest.team.trackTime ? now : null,
       };
-    }) && selected && state.picked.at(-1) === selected) revealSpeaker(selected);
+    }) && selected && state.picked.at(-1) === selected) {
+      if (controlsOpen) {
+        controlsOpen = false;
+        showResources(false);
+        render();
+      }
+      revealSpeaker(selected);
+    }
   }
 
   async function toggle() {
     if (!await update(latest => ({ ...latest, expanded: !latest.expanded }))) return;
     if (state.expanded) {
       if (enabled && !state.names.length) openSettings();
-      else find('close').focus();
+      else (meetingPanel.classList.contains('compact') ? find('expand') : find('close')).focus();
     } else {
       find('launch').focus();
     }
@@ -1195,6 +1302,7 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
   find('launch').addEventListener('click', toggle);
   find('close').addEventListener('click', toggle);
   panel.addEventListener('keydown', event => {
+    if (find('summary').open || find('confirm-undo').open) return;
     if (event.key === 'Escape' && confirmingReset && !find('settings').open) {
       event.stopPropagation();
       find('resume').click();
@@ -1207,7 +1315,7 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
     showResources(false);
     find('round').open = false;
     if (await update(latest => ({
-      ...latest, sessionDay: null, picked: [], skipped: [], deferred: [], betweenTurns: false, lastSkip: null,
+      ...latest, roundStarted: null, sessionDay: null, picked: [], skipped: [], deferred: [], betweenTurns: false, lastSkip: null,
       showTimer: null, turnStarted: null, speakingTimes: recentTurns(latest), speakingSince: null,
     }))) find('draw').focus();
   }
@@ -1216,22 +1324,43 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
     return { ...latest, showTimer, turnStarted: showTimer && currentSpeaker(latest) ? Date.now() : null };
   }));
   find('pin-view').addEventListener('click', async () => {
-    if (await update(latest => ({ ...latest, panelPinned: !latest.panelPinned }))) find('pin-view').focus();
+    if (await update(latest => ({ ...latest, panelPinned: !latest.panelPinned }))) (state.panelPinned ? find('pin-view') : find('expand')).focus();
   });
 
-  find('draw').addEventListener('click', event => {
-    // A double click can otherwise draw twice or immediately clear a finished round.
-    if (event.detail > 1) return;
-    if (remaining().length) pick();
-    else if (currentSpeaker(state)) update(latest => {
-      if (remaining(latest).length || !currentSpeaker(latest)) return latest;
-      return {
+  function showSummary(round) {
+    find('participation').textContent = round.picked.length + ' of ' + round.names.length + ' spoke';
+    const times = new Map();
+    if (round.team.trackTime && round.roundStarted) {
+      for (const turn of round.speakingTimes) {
+        if (turn.at >= round.roundStarted) times.set(turn.name, turn.ms);
+      }
+    }
+    find('speaker-order').replaceChildren(...round.picked.map(name => {
+      const row = document.createElement('li');
+      row.textContent = name;
+      if (times.has(name)) row.textContent += ' · ' + Math.round(times.get(name) / 1000) + 's';
+      return row;
+    }));
+    find('missed').textContent = round.skipped?.length ? 'Skipped today: ' + round.skipped.join(', ') : '';
+    find('summary').showModal();
+  }
+
+  async function draw(event) {
+    if (event.detail > 1 || find('reveal-layer').firstElementChild) return;
+    if (remaining().length) return pick();
+    const speaker = currentSpeaker(state);
+    if (!speaker) return startRound();
+    let finished;
+    if (await update(latest => {
+      if (remaining(latest).length || currentSpeaker(latest) !== speaker) return latest;
+      finished = {
         ...latest, betweenTurns: true, speakingTimes: finishTurn(latest, Date.now()),
         turnStarted: null, speakingSince: null,
       };
-    });
-    else startRound();
-  });
+      return finished;
+    }) && finished) showSummary(finished);
+  }
+  find('draw').onclick = find('quick-pop').onclick = draw;
   find('manual').addEventListener('change', event => {
     if (event.target.value) pick(event.target.value);
   });
@@ -1248,22 +1377,33 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
   }
   find('skip-later').addEventListener('click', () => skipSpeaker('deferred'));
   find('skip-round').addEventListener('click', () => skipSpeaker('skipped'));
-  find('undo').addEventListener('click', () => update(latest => {
-    const skip = latest.lastSkip;
-    if (skip) {
-      const now = Date.now();
+  find('undo').onclick = () => {
+    if (state.lastSkip) return undo();
+    const speaker = currentSpeaker(state);
+    if (!speaker) return;
+    find('undo-detail').textContent = speaker + ' will go back in the draw and may be picked again.';
+    find('return-speaker').onclick = () => undo(speaker);
+    find('confirm-undo').showModal();
+  };
+  function undo(speaker) {
+    return update(latest => {
+      if (speaker && currentSpeaker(latest) !== speaker) return latest;
+      const skip = latest.lastSkip;
+      if (skip) {
+        const now = Date.now();
+        return {
+          ...latest, picked: [...latest.picked, skip.speaker], betweenTurns: false, lastSkip: null,
+          [skip.kind]: latest[skip.kind].filter(name => name !== skip.speaker),
+          turnStarted: timerEnabled(latest) ? now : null, speakingSince: latest.team.trackTime ? now : null,
+        };
+      }
+      if (!speaker) return latest;
       return {
-        ...latest, picked: [...latest.picked, skip.speaker], betweenTurns: false, lastSkip: null,
-        [skip.kind]: latest[skip.kind].filter(name => name !== skip.speaker),
-        turnStarted: timerEnabled(latest) ? now : null, speakingSince: latest.team.trackTime ? now : null,
+        ...latest, picked: latest.picked.slice(0, -1), betweenTurns: true,
+        speakingSince: null, turnStarted: null,
       };
-    }
-    if (!currentSpeaker(latest)) return latest;
-    return {
-      ...latest, picked: latest.picked.slice(0, -1), speakingSince: null,
-      turnStarted: timerEnabled(latest) && latest.picked.length > 1 ? Date.now() : null,
-    };
-  }));
+    });
+  }
   find('reset').addEventListener('click', () => {
     confirmingReset = true;
     render();
@@ -1472,18 +1612,22 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
       const picked = latest.picked.filter(person => names.includes(person));
       const changed = timer.enabled !== latest.team.timer.enabled;
       const showTimer = changed ? null : latest.showTimer;
-      const restart = changed || timer.seconds !== latest.team.timer.seconds || picked.at(-1) !== latest.picked.at(-1);
-      const turnStarted = latest.betweenTurns || !picked.length || !(showTimer ?? timer.enabled) ? null
+      const betweenTurns = latest.betweenTurns || picked.at(-1) !== latest.picked.at(-1);
+      const restart = changed || timer.seconds !== latest.team.timer.seconds;
+      const turnStarted = betweenTurns || !picked.length || !(showTimer ?? timer.enabled) ? null
         : restart ? Date.now() : latest.turnStarted;
       const lastSkip = names.includes(latest.lastSkip?.speaker) ? latest.lastSkip : null;
       return {
-        ...latest, names, picked, lastSkip, cues, team: { name, links, timer, trackTime, assignees, afterPop }, showTimer, turnStarted,
+        ...latest, names, picked, lastSkip, cues,
+        panelPinned: find('panel-default').value === 'pinned',
+        betweenTurns, team: { name, links, timer, trackTime, assignees, afterPop }, showTimer, turnStarted,
         skipped: (latest.skipped ?? []).filter(person => names.includes(person)),
         deferred: (latest.deferred ?? []).filter(person => names.includes(person)),
         speakingTimes: trackTime ? recentTurns(latest) : [],
         speakingSince: trackTime && picked.at(-1) === currentSpeaker(latest) ? latest.speakingSince : null,
       };
     })) {
+      controlsOpen = false;
       editingTeam = false;
       find('links-error').hidden = true;
       find('settings').close();
@@ -1551,7 +1695,7 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
     return {
       team: { name: team.name.trim(), links, afterPop, timer: { enabled: timer.enabled, seconds: timer.seconds }, trackTime,
         assignees: assignees.map(([name, value]) => [name, value.trim()]) },
-      names: roster, cues,
+      names: roster, cues, panelPinned: typeof team.panelPinned === 'boolean' ? team.panelPinned : undefined,
     };
   }
 
@@ -1566,7 +1710,7 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
   find('export').addEventListener('click', () => {
     const setup = {
       format: 'standup-popcorn', version: 1,
-      team: state.team, names: state.names, cues: state.cues ?? defaultCues,
+      team: { ...state.team, panelPinned: !!state.panelPinned }, names: state.names, cues: state.cues ?? defaultCues,
     };
     const file = new Blob([JSON.stringify(setup, null, 2)], { type: 'application/json' });
     const download = document.createElement('a');
@@ -1598,6 +1742,7 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
         team.timer.enabled ? `Timer: ${team.timer.seconds}s per speaker` : 'Timer off by default',
         names.join(', '),
         ...team.assignees.map(([name, email]) => name + ' — ' + email),
+        (pendingSetup.panelPinned ?? state.panelPinned) ? 'Pinned open' : 'Compact view',
         team.trackTime ? 'Speaking stats on' : 'Speaking stats off',
         ...team.links.map(link => `${link.label} — ${link.url}`),
         ...cues,
@@ -1616,9 +1761,10 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
   find('apply').addEventListener('click', async () => {
     const setup = pendingSetup;
     if (!setup || !await update(latest => ({
-      ...setup, expanded: true, picked: [], panelPinned: latest.panelPinned,
+      ...setup, corner: latest.corner, expanded: true, picked: [], panelPinned: setup.panelPinned ?? latest.panelPinned, tipDismissed: !!latest.tipDismissed,
       speakingTimes: setup.team.trackTime ? recentTurns(latest).filter(turn => setup.names.includes(turn.name)) : [],
     }))) return;
+    controlsOpen = false;
     editingTeam = false;
     find('settings').close();
     find('links-error').hidden = true;

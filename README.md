@@ -47,19 +47,23 @@ Choose a path in **Team settings → Setup guide**. You can reopen the guide at 
 - **Take the setup tour** walks through team members, quick links, actions after a pop, timing and update cues. Only speaker names are required. Save at the end to apply your changes or cancel to discard them.
 
 - **Pop a name** draws from the remaining speakers. You can also set Popcorn to open the speaker’s work automatically.
-- **Undo pick** puts the most recent speaker back in the draw.
+- **Undo pick** asks before returning the current speaker to the draw. Previous speakers stay marked as finished.
 - **Call on someone** gives the speaker you choose the same celebration as a random pick.
-- **Round details** shows who is speaking, waiting, deferred, skipped or finished. Choose **Add back** beside a skipped teammate to return them to the draw without interrupting the speaker.
-- **Finish round** stops the last speaker’s timer and leaves the results available until you start a new session.
+- **Round details** numbers speakers in the order they were called, followed by waiting, deferred and skipped teammates. Choose **Add back** beside a skipped teammate to return them to the draw without interrupting the speaker.
+- **Finish round** stops the last speaker’s timer and opens a summary with participation, speaking order, skipped teammates and any recorded turn lengths. When the last timer expires, a reminder appears. You decide when to finish.
 - **New session** clears picks and skips and restores the team’s timer preference. Mid-round, Popcorn asks you to confirm. Your roster, links and saved speaking stats stay in place.
 
 Popcorn remembers your place across tabs and reloads. When you return on a later day with a session still in progress, choose **Start new session** or **Resume**. Resuming keeps the picks and skips and restarts the current speaker’s timer. Popcorn uses your computer’s local date.
 
 ### Make it yours
 
-**Presentation view.** At rest, Popcorn shows the speaker’s name, mascot, and countdown when the timer is active. Pause the pointer over the badge or tab to it to reveal the controls. Click the pin beside **×** to keep the full panel open. The gear opens **Team settings**. On touch screens the full controls stay visible.
+**Presentation view.** New teams start in compact view. Click **Pop** to draw or **↑** to show the controls. They stay open until you click **↓** or draw a name. Hovering leaves the panel alone. Click 📌 to keep it open across rounds and reloads. You can also choose **Panel view** under **Team settings → Team members**. This preference travels with exported team settings.
 
-**Two ways to skip.** **Come back later** puts the speaker behind everyone still waiting for a turn. **Skip today** holds them out until the next round unless you add them back. **Undo skip** restores the previous speaker before the next pick.
+The compact count includes the current speaker. Skips are listed separately. During the speaker reveal, both random and manual picks pause briefly to prevent double draws.
+
+**Move the panel.** Drag the ⠿ handle to a corner of your board, or focus it and press Enter to cycle through the corners. Popcorn remembers the corner for this project in your browser.
+
+**Two ways to skip.** **Come back later** puts the speaker behind everyone still waiting for a turn. **Back to** marks their return. **Skip today** holds them out until the next round unless you add them back. **Undo skip** restores the previous speaker before the next pick.
 
 **Speaker links.** Under **Team settings → Team members**, enter the optional Azure DevOps email next to each speaker name. You can also paste a backlog URL filtered to one person to capture their email. In **Quick links**, enable **Show a link filtered to the speaker** for a compatible Azure DevOps backlog URL. Popcorn shows the shortcut for speakers with a configured assignee. Open **Links & cues** for the full set of team links. Team JSON includes these mappings.
 
