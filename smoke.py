@@ -61,6 +61,13 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         demo.wait_for_timeout(350)
         expect(demo.locator('#undo')).to_be_hidden()
         expect(demo.locator('#count')).to_have_text('1 of 3 left to draw')
+        demo.locator('.reveal-actions [data-skip="deferred"]').click()
+        expect(demo.locator('#speaker')).to_contain_text('will come back later')
+        demo.locator('#quick-undo').click()
+        demo.locator('#compact-actions [data-skip="skipped"]').click()
+        expect(demo.locator('#compact-count')).to_contain_text('1 skipped')
+        demo.locator('#quick-undo').click()
+        expect(demo.locator('#compact-count')).to_have_text('2/3')
         demo.close()
         page.bring_to_front()
         worker = browser.service_workers[0] if browser.service_workers else browser.wait_for_event('serviceworker')
@@ -252,7 +259,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         page.locator('#manual').select_option('Jamie')
         expect(page.locator('#nudge')).to_be_visible(timeout=8000)
         expect(page.locator('#speaker')).to_have_text('Jamie')
-        expect(page.locator('#clock')).to_have_text('0:00')
+        expect(page.locator('#timer-toggle')).to_be_hidden()
         page.locator('#draw').click()
         expect(page.locator('#nudge')).to_be_hidden()
         expect(page.locator('#clock')).to_have_text('0:05')
@@ -260,9 +267,11 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         expect(page.locator('#round-list span')).to_have_text(['1. Jamie', '2. Alex'])
         page.locator('#round summary').click()
         expect(page.locator('#finish-tip')).to_be_visible(timeout=8000)
+        page.reload()
+        expect(page.locator('#finish-tip')).to_be_visible()
+        expect(page.locator('#idle-clock')).to_be_hidden()
         expect(page.locator('#summary')).to_be_hidden()
-        page.locator('#timer-toggle').click()
-        expect(page.locator('#clock')).to_be_hidden()
+        expect(page.locator('#timer-toggle')).to_be_hidden()
         page.locator('#draw').click()
         expect(page.locator('#clock')).to_be_hidden()
         expect(page.locator('#count')).to_have_text('Round complete')
@@ -635,5 +644,30 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright()
         expect(tip).to_be_hidden()
         expect(page.locator('#summary')).to_be_visible()
         expect(page.locator('#summary-trend button').last).to_have_attribute('aria-pressed', 'true')
+    finally:
+        browser.close()
+
+    # Two unpacked installs run in separate extension worlds on the same page.
+    other = Path(folder) / 'other'
+    with ZipFile('Standup-Popcorn.zip') as archive:
+        archive.extractall(other)
+    copies = f'{extension},{other}'
+    browser = playwright.chromium.launch_persistent_context(
+        Path(folder) / 'duplicate-profile', channel='chromium',
+        args=['--disable-gpu', f'--disable-extensions-except={copies}', f'--load-extension={copies}'],
+    )
+    try:
+        page = browser.pages[0]
+        page.route('https://dev.azure.com/**', lambda route: route.fulfill(
+            content_type='text/html', body='<body>Sample project</body>'))
+        page.goto('https://dev.azure.com/example/One/_boards')
+        expect(page.locator('popcorn-warning')).to_be_visible()
+        expect(page.locator('standup-popcorn')).to_have_count(1)
+        page.get_by_role('button', name='Dismiss warning').click()
+        expect(page.locator('popcorn-warning')).to_be_hidden()
+        page.evaluate("history.pushState({}, '', '/example/Two/_boards')")
+        page.locator('#launch').click()
+        expect(page.locator('#project-name')).to_have_text('example/Two')
+        expect(page.locator('standup-popcorn')).to_have_count(1)
     finally:
         browser.close()

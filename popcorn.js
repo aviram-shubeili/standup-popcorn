@@ -16,6 +16,32 @@
     }, { signal: lifetime.signal });
     if (!project) return;
   }
+  // Extension worlds have separate globals but share the document. Claim it
+  // synchronously, before registering any project listeners or starting timers.
+  function standDown() {
+    lifetime.abort();
+    if (document.querySelector('popcorn-warning')) return;
+    const warning = document.createElement('popcorn-warning');
+    const root = warning.attachShadow({ mode: 'open' });
+    root.innerHTML = `
+      <style>
+        :host { all: initial; position: fixed; z-index: 2147483647; top: 12px; left: 50%;
+          transform: translateX(-50%); width: min(430px, 94vw); }
+        :host([hidden]) { display: none; }
+        aside { padding: 14px 18px; background: #fff6df; border: 2px solid #242037;
+          border-radius: 16px; box-shadow: 0 4px #242037; color: #242037; font: 14px/1.5 system-ui; }
+        strong { display: block; color: #a22b28; font-size: 16px; margin-bottom: 4px; }
+        button { float: right; cursor: pointer; font: bold 18px system-ui; border: none; background: none; }
+      </style>
+      <aside role="alert"><button aria-label="Dismiss warning">×</button>
+        <strong>Two copies of Popcorn detected</strong>
+        One copy stopped on this page. In your browser’s Extensions, keep the copy with your team setup,
+        turn off the extra copy and refresh Azure DevOps.
+      </aside>`;
+    root.querySelector('button').onclick = () => warning.hidden = true;
+    document.documentElement.append(warning);
+  }
+  if (!playground && document.querySelector('standup-popcorn')) return standDown();
   const storageKey = 'project:' + project.toLowerCase();
   const defaultTimer = { enabled: false, seconds: 90 };
   const defaultTeam = { name: '', links: [], timer: defaultTimer, trackTime: false, assignees: [] };
@@ -195,6 +221,19 @@
     #expand:hover { background: #064d5025; }
     #expand[aria-expanded="true"] svg { transform: rotate(180deg); }
     #pin-tip, #finish-tip { background: var(--gold); padding: 6px 10px; text-align: center; font-size: 13px; }
+    #finish-tip { font-weight: 700; color: var(--ink); }
+    #finish-tip::after { content: ' ↓'; display: inline-block; margin-left: 6px; }
+    @keyframes bounce { 50% { transform: translateY(-4px); } }
+    @media (prefers-reduced-motion: no-preference) {
+      #finish-tip::after { animation: bounce .6s ease-in-out 5; }
+    }
+    #panel:not(.compact) #compact-actions { display: none; }
+    #compact-actions, .reveal-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; }
+    #compact-actions { padding: 4px; background: var(--paper); }
+    #compact-actions button, .reveal-actions button { color: var(--teal); font-size: 12px; border-radius: 9px; }
+    #compact-actions button:hover, .reveal-actions button:hover { background: #064d5014; }
+    .reveal-actions { pointer-events: auto; margin-top: 16px; }
+    .reveal-actions button { background: #064d5010; font-size: 14px; padding: 8px 12px; }
     #pin-tip button { text-decoration: underline; }
     .notice { width: min(360px, calc(100vw - 28px)); background: var(--paper); color: var(--ink);
       border: 2px solid var(--ink); border-radius: 18px; padding: 22px; box-shadow: 0 5px var(--ink); overflow-wrap: anywhere; }
@@ -408,7 +447,7 @@
     #review-text { white-space: pre-line; max-height: 170px; overflow: auto; }
     .error { color: #941919; }
     .reveal { position: fixed; inset: 0; display: grid; place-items: center; overflow: hidden; pointer-events: none;
-      background: radial-gradient(ellipse at center,#24182b52,transparent 72%); animation: fade 1.35s both; }
+      background: radial-gradient(ellipse at center,#24182b52,transparent 72%); animation: fade 2.25s both; }
     .reveal-card { position: relative; max-width: min(740px,calc(100vw - 44px)); padding: 26px clamp(22px,5vw,60px) 32px;
       border: 6px solid var(--red); border-radius: 30px; background: var(--paper); text-align: center;
       box-shadow: inset 0 0 0 4px var(--gold),0 0 0 3px var(--ink),0 9px var(--ink),0 20px 60px #21162b66;
@@ -445,7 +484,7 @@
           </div>
         </div>
         <div id="pin-tip" hidden>Use 📌 to keep controls open after each pop. <button id="dismiss-tip">Don’t show again</button></div>
-        <div id="finish-tip" role="status" hidden>Time’s up! Finish the round to see your team summary.</div>
+        <div id="finish-tip" role="status" hidden>Finish round to see your insights</div>
         <div class="stage">
           ${bucket}
           <div role="status" aria-atomic="true"><small id="returning" hidden>Back to</small><strong id="speaker" dir="auto"></strong><small id="compact-count"></small></div>
@@ -460,6 +499,11 @@
             </svg>
           </button>
           <button id="move-panel" title="Drag to a corner or click to move" aria-label="Move panel to next corner">⠿</button>
+        </div>
+        <div id="compact-actions" hidden>
+          <button data-skip="deferred">Come back later</button>
+          <button data-skip="skipped">Skip today</button>
+          <button id="quick-undo">↶ Undo pick</button>
         </div>
         <div class="body" id="panel-controls">
           <div id="project-setup" hidden>
@@ -678,19 +722,35 @@
       </footer>
     </dialog>
     <div id="nudge" role="status" hidden><strong>🍿 Leave some popcorn for others!</strong></div>
-    <div id="reveal-layer" aria-hidden="true"></div>
+    <div id="reveal-layer"></div>
     <template id="reveal-template">
       <div class="reveal">
         <div class="reveal-card">
           ${bucket}
           <span class="eyebrow">✦ Up next ✦</span>
           <strong class="reveal-name"></strong>
+          <div class="reveal-actions">
+            <button data-skip="deferred">Come back later</button>
+            <button data-skip="skipped">Skip today</button>
+          </div>
         </div>
       </div>
     </template>`;
   if (playground) document.getElementById('demo').append(host);
-  else if (document.documentElement) document.documentElement.append(host);
-  else document.addEventListener('DOMContentLoaded', () => document.documentElement.append(host), { once: true, signal: lifetime.signal });
+  else {
+    function attach() {
+      if (document.querySelector('standup-popcorn')) return standDown();
+      document.documentElement.append(host);
+      // Older builds do not check for us. Yield once if one mounts later.
+      const observer = new MutationObserver(records => {
+        if (records.some(record => [...record.addedNodes].some(node => node.localName === 'standup-popcorn'))) standDown();
+      });
+      observer.observe(document.documentElement, { childList: true });
+      lifetime.signal.addEventListener('abort', () => observer.disconnect());
+    }
+    if (document.documentElement) attach();
+    else document.addEventListener('DOMContentLoaded', attach, { once: true, signal: lifetime.signal });
+  }
 
   const find = id => panel.getElementById(id);
   let state = playground ? demoState : defaultState;
@@ -783,7 +843,6 @@
     const visible = !hidden && enabled && state.expanded && state.names.length > 0;
     const on = visible && timerEnabled(state);
     const toggle = find('timer-toggle');
-    toggle.hidden = !visible;
     toggle.disabled = busy;
     toggle.setAttribute('aria-pressed', String(on));
     toggle.title = on ? 'Hide timer' : 'Show timer';
@@ -791,28 +850,32 @@
     find('timer-label').textContent = toggle.title;
     const clock = find('clock');
     const idleClock = find('idle-clock');
-    clock.hidden = !on;
     const deadline = on && current && state.turnStarted
       ? state.turnStarted + state.team.timer.seconds * 1000 : null;
-    idleClock.hidden = !deadline;
+    const expired = deadline && deadline <= Date.now();
+    toggle.hidden = !visible || !!expired || (on && !!state.betweenTurns);
+    clock.hidden = !on || toggle.hidden;
+    idleClock.hidden = !deadline || !!expired;
     if (activeDeadline !== deadline) stopClock();
     find('finish-tip').hidden = !deadline || deadline > Date.now() || !!remaining().length;
     if (!on || (deadline && deadline === activeDeadline)) return;
     activeDeadline = deadline;
     function refresh(initial) {
       const left = deadline ? Math.max(0, deadline - Date.now()) : state.team.timer.seconds * 1000;
+      if (deadline && !left) {
+        toggle.hidden = clock.hidden = idleClock.hidden = true;
+        if (!remaining().length) {
+          find('finish-tip').hidden = false;
+        } else if (!initial && !document.hidden && Date.now() - deadline < 3000) {
+          find('nudge').hidden = false;
+          dismiss = setTimeout(() => { find('nudge').hidden = true; }, 4000);
+        }
+        return;
+      }
       const seconds = Math.ceil(left / 1000);
       clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
       idleClock.textContent = clock.textContent;
-      if (!deadline) return;
-      if (left) {
-        tick = setTimeout(() => refresh(false), left % 1000 || 1000);
-      } else if (!remaining().length) {
-        find('finish-tip').hidden = false;
-      } else if (!initial && !document.hidden && Date.now() - deadline < 3000) {
-        find('nudge').hidden = false;
-        dismiss = setTimeout(() => { find('nudge').hidden = true; }, 4000);
-      }
+      if (deadline) tick = setTimeout(() => refresh(false), left % 1000 || 1000);
     }
     refresh(true);
   }
@@ -1179,6 +1242,9 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
     find('pin-view').title = pinned ? 'Unpin panel' : 'Pin open';
     find('pin-view').disabled = busy;
     const noDrawsLeft = state.names.length > 0 && !available.length;
+    const tip = find('finish-tip');
+    const target = panel.querySelector(compact ? '.stage' : '.draw-row');
+    if (tip.nextElementSibling !== target) target.before(tip);
     renderClock(current, choosing || (noDrawsLeft && !current));
     if (choosing || !state.expanded || !state.names.length) find('round').open = false;
     find('project-setup').hidden = enabled;
@@ -1238,6 +1304,13 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
     find('undo').hidden = !current && !state.lastSkip;
     find('undo').disabled = busy;
     find('undo').textContent = state.lastSkip ? '↶ Undo skip' : '↶ Undo pick';
+    find('compact-actions').hidden = find('undo').hidden;
+    find('quick-undo').textContent = find('undo').textContent;
+    find('quick-undo').disabled = busy;
+    for (const button of panel.querySelectorAll('[data-skip]')) {
+      button.hidden = !current || (button.dataset.skip === 'deferred' && !available.length);
+      button.disabled = busy;
+    }
     find('reset').disabled = busy;
     find('launch').disabled = busy;
     find('close').disabled = busy;
@@ -1316,6 +1389,7 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
   function revealSpeaker(name) {
     const reveal = find('reveal-template').content.firstElementChild.cloneNode(true);
     reveal.dataset.speaker = name;
+    reveal.querySelector('[data-skip="deferred"]').hidden = !remaining().length;
     reveal.querySelector('.reveal-name').textContent = name;
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const kernelCount = 22;
@@ -1335,12 +1409,19 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
     renderDrawControls();
     // Only the tab that made the pick should navigate, once the reveal finishes.
     const afterPop = prepareAfterPop(name);
-    setTimeout(() => {
+    const actions = reveal.querySelector('.reveal-actions');
+    actions.onpointerenter = actions.onfocusin = () => { reveal.style.animation = 'none'; };
+    function dismissReveal() {
       if (!reveal.isConnected) return;
+      if (actions.matches(':hover, :focus-within')) {
+        actions.onpointerleave = actions.onfocusout = () => setTimeout(dismissReveal, 200);
+        return;
+      }
       reveal.remove();
       renderDrawControls();
       if (!busy && !document.hidden && !find('settings').open && !find('confirm-undo').open && currentSpeaker(state) === name) afterPop?.();
-    }, 1350);
+    }
+    setTimeout(dismissReveal, 2250);
   }
 
   async function pick(name) {
@@ -1614,16 +1695,21 @@ Use an empty string for no team name (maximum 80 characters), [] for no links or
   find('manual').addEventListener('change', event => {
     if (event.target.value) pick(event.target.value);
   });
+  find('quick-undo').onclick = () => find('undo').click();
+  panel.addEventListener('click', event => {
+    if (event.target.dataset.skip) skipSpeaker(event.target.dataset.skip);
+  });
   async function skipSpeaker(kind) {
+    const expected = currentSpeaker(state);
     if (await update(latest => {
       const speaker = currentSpeaker(latest);
-      if (!speaker || (kind === 'deferred' && !remaining(latest).length)) return latest;
+      if (!speaker || speaker !== expected || (kind === 'deferred' && !remaining(latest).length)) return latest;
       return {
         ...latest, picked: latest.picked.slice(0, -1), betweenTurns: true,
         [kind]: [...(latest[kind] ?? []).filter(name => name !== speaker), speaker], lastSkip: { kind, speaker },
         turnStarted: null, speakingSince: null,
       };
-    })) find('draw').focus();
+    })) (meetingPanel.classList.contains('compact') ? find('quick-pop') : find('draw')).focus();
   }
   find('skip-later').addEventListener('click', () => skipSpeaker('deferred'));
   find('skip-round').addEventListener('click', () => skipSpeaker('skipped'));

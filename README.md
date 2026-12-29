@@ -32,6 +32,8 @@ The demo and screenshots use fictional team and work item data.
 <!-- install-guide -->
 ### Install in Chrome or Edge
 
+**Already installed?** Update the files in your original Popcorn folder and click **Reload**. Loading another folder creates a separate copy with its own settings. If Popcorn detects a duplicate on the board, one copy stops. In your browser’s Extensions, disable the extra copy and refresh your Azure DevOps tabs. Check your team setup before removing anything.
+
 1. [Download Standup-Popcorn.zip](https://github.com/aviram-shubeili/standup-popcorn/releases/latest/download/Standup-Popcorn.zip). If your team has a setup file, ask the facilitator for a copy.
 2. On Windows, right-click the ZIP, choose **Extract All**, then **Extract**. Keep the extracted folder in a permanent location.
 3. Type `chrome://extensions` or `edge://extensions` in the address bar, press Enter, and enable **Developer mode**.
@@ -63,7 +65,7 @@ The compact count includes the current speaker. Skips are listed separately. Dur
 
 **Move the panel.** Drag the ⠿ handle to a corner of your board, or focus it and press Enter to cycle through the corners. Popcorn remembers the corner for this project in your browser.
 
-**Two ways to skip.** **Come back later** puts the speaker behind everyone still waiting for a turn. **Back to** marks their return. **Skip today** holds them out until the next round unless you add them back. **Undo skip** restores the previous speaker before the next pick.
+**Two ways to skip.** Choose directly on the speaker card, in compact view or in the open panel. **Come back later** puts the speaker behind everyone still waiting for a turn. **Back to** marks their return. **Skip today** holds them out until the next round unless you add them back. **Undo skip** restores the previous speaker before the next pick.
 
 **Speaker links.** Under **Team settings → Team members**, enter the optional Azure DevOps email next to each speaker name. You can also paste a backlog URL filtered to one person to capture their email. In **Quick links**, enable **Show a link filtered to the speaker** for a compatible Azure DevOps backlog URL. Popcorn shows the shortcut for speakers with a configured assignee. Open **Links & cues** for the full set of team links. Team JSON includes these mappings.
 
@@ -79,7 +81,7 @@ Select a quick link or choose **Custom URL** to use a destination that stays off
 
 **Speaking time.** Opt in under **Team settings → Timer & stats** to see average turn lengths and sample counts for the last seven days. A turn is measured from the pick to the next pick or **Finish round**. Skipped turns and turns over 15 minutes are excluded. Round insights compares a speaker with their own average when at least two prior turns are available in the last seven days. The current round is excluded from that average. Teal shows the current turn and gold shows the average on the same scale. Hover over, tap or focus the bars to see the average and number of prior turns. The history stays in that browser and is excluded from shared JSON.
 
-**Optional speaker timer.** Click **Show timer** beside the speaker’s name to try it for one round. Each random or manual pick starts a fresh countdown. At zero, “🍿 Leave some popcorn for others!” pops up for four seconds. The facilitator chooses when to move on. Click the countdown to hide it and silence reminders for this round.
+**Optional speaker timer.** Click **Show timer** beside the speaker’s name to try it for one round. Each random or manual pick starts a fresh countdown. At zero the countdown disappears until the next pick. “🍿 Leave some popcorn for others!” pops up for four seconds. On the last turn, a bouncing arrow above **Finish round** points to Round insights instead. The facilitator chooses when to move on. Click the countdown to hide it and silence reminders for this round.
 
 The timer starts off by default. In **Team settings**, set **Seconds per speaker** (90 by default) and check **Show timer by default** to enable it for future rounds. The team JSON includes these preferences. Older files work with the timer off.
 
